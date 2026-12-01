@@ -50,6 +50,17 @@
       if (!month) return;
       if (cashDelta[month] === undefined) cashDelta[month] = 0;
 
+      // CMA 이자: 수입(금융소득)으로 기록하지만 돈은 CMA 안에서 바로 불어나므로 현금 풀이 아니라 CMA 계좌 잔액에 더한다.
+      // (내역에 'CMA 이자'가 들어간 수입 행 → 유형이 CMA인 계좌로)
+      if (type === '수입' && normStr(row['내역']).indexOf('CMA 이자') >= 0) {
+        var cmaAcc = savingsAccounts.filter(function (a) { return a.type === 'CMA'; })[0];
+        if (cmaAcc) {
+          if (!perAccountDelta[cmaAcc.name][month]) perAccountDelta[cmaAcc.name][month] = 0;
+          perAccountDelta[cmaAcc.name][month] += sc;
+          return;
+        }
+      }
+
       if (type === '수입' || type === '지출' || type === '투자') {
         cashDelta[month] += sc;
         return;
