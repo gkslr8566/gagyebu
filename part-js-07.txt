@@ -122,17 +122,27 @@
       if (ym) mileageMap[ym] = parseAmount(row['주행거리(km)']);
     });
 
+    // 충전량(kWh): '⚙️설정_차량주행거리' C열. 소수점(예: 509.452)이 있어 parseFloat로 읽는다.
+    var kwhMap = {};
+    (state.vehicle.mileage || []).forEach(function (row) {
+      var ym = normStr(row['연월']);
+      var v = parseFloat(String(row['충전량(kWh)'] == null ? '' : row['충전량(kWh)']).replace(/[^0-9.\-]/g, ''));
+      if (ym && isFinite(v) && v > 0) kwhMap[ym] = v;
+    });
+
     var months = Array.from(new Set(Object.keys(byMonth).concat(Object.keys(mileageMap)))).sort();
 
-    var totalSeries = {}, costPerKmSeries = {};
+    var totalSeries = {}, costPerKmSeries = {}, effSeries = {};
     months.forEach(function (m) {
       var b = byMonth[m] || { 충전: 0, 톨비: 0, 세차: 0, 소모품: 0, 수리: 0, 주차: 0, 기타: 0, 보험: 0 };
       totalSeries[m] = VEHICLE_CATS.reduce(function (s, c) { return s + (b[c] || 0); }, 0);
       var km = mileageMap[m];
       costPerKmSeries[m] = (km && km > 0) ? (b.충전 / km) : null;
+      var kwh = kwhMap[m];
+      effSeries[m] = (km && km > 0 && kwh && kwh > 0) ? (km / kwh) : null;
     });
 
-    return { months: months, byMonth: byMonth, mileageMap: mileageMap, totalSeries: totalSeries, costPerKmSeries: costPerKmSeries };
+    return { months: months, byMonth: byMonth, mileageMap: mileageMap, kwhMap: kwhMap, totalSeries: totalSeries, costPerKmSeries: costPerKmSeries, effSeries: effSeries };
   }
 
   function renderVehicleTab() {
@@ -166,13 +176,25 @@
       kmHintEl.textContent = ym ? '이번 달 주행거리가 입력되지 않았어요. "+ 주행거리 입력"으로 등록해보세요.' : '';
     }
 
-    var mileageRow = '<tr><td>🚗 주행거리</td><td style="text-align:right;">' + ((km && km > 0) ? km.toLocaleString('ko-KR') + 'km' : '-') + '</td></tr>';
+    // 충전량·전비·1kWh당 충전단가
+    var kwh = ym ? calc.kwhMap[ym] : null;
+    var effEl = document.getElementById('vehicleEffValue');
+    var kwhEl = document.getElementById('vehicleKwhValue');
+    var wpkEl = document.getElementById('vehicleWonPerKwh');
+    function kwhFmt(v) { return (Math.round(v * 10) / 10).toLocaleString('ko-KR') + 'kWh'; }
+    kwhEl.textContent = (kwh && kwh > 0) ? kwhFmt(kwh) : '-';
+    wpkEl.textContent = (kwh && kwh > 0 && b.충전 > 0) ? '1kWh당 ' + Math.round(b.충전 / kwh).toLocaleString('ko-KR') + '원' : '';
+    effEl.textContent = (km && km > 0 && kwh && kwh > 0) ? (Math.round((km / kwh) * 100) / 100).toLocaleString('ko-KR') + 'km/kWh' : '-';
+
+    var mileageRow = '<tr><td>🚗 주행거리</td><td style="text-align:right;">' + ((km && km > 0) ? km.toLocaleString('ko-KR') + 'km' : '-') + '</td></tr>' +
+      '<tr><td>⚡ 충전량</td><td style="text-align:right;">' + ((kwh && kwh > 0) ? kwhFmt(kwh) : '-') + '</td></tr>';
     document.getElementById('vehicleBreakdownBody').innerHTML = mileageRow + VEHICLE_CATS.map(function (c) {
       return '<tr><td>' + VEHICLE_LABELS[c] + '</td><td style="text-align:right;">' + won(b[c] || 0) + '</td></tr>';
     }).join('') + '<tr style="font-weight:600;"><td>합계</td><td style="text-align:right;">' + won(total) + '</td></tr>';
 
     renderVehicleTotalChart_(calc);
     renderVehicleCostPerKmChart_(calc);
+    renderVehicleEffChart_(calc);
   }
 
 

@@ -94,6 +94,18 @@
       lineSvg_(ms.map(monthLabel_), vals, 'var(--saving)', f) + '<div class="hw-note">평균 ' + f(Math.round(avg * 10) / 10) + ' · 충전비 ÷ 주행거리 (톨비 제외)</div>');
   }
 
+  function renderVehicleEffChart_(calc) {
+    var box = document.getElementById('vehicleEffBox');
+    if (!box) return;
+    var ms = calc.months.filter(function (m) { return calc.effSeries[m] !== null; }).slice(-12);
+    if (!ms.length) { box.innerHTML = emptyBox_('주행거리와 충전량이 둘 다 있는 달이 쌓이면 보여요.'); return; }
+    var vals = ms.map(function (m) { return Math.round(calc.effSeries[m] * 100) / 100; });
+    var avg = vals.reduce(function (s, v) { return s + v; }, 0) / vals.length;
+    function f(v) { return v.toLocaleString('ko-KR') + 'km/kWh'; }
+    box.innerHTML = (ms.length < 2 ? '<div class="hw-big">' + f(vals[0]) + '</div><div class="hw-note">' + esc_(ms[0]) + ' · 두 달 이상 쌓이면 추이가 그려져요</div>' :
+      lineSvg_(ms.map(monthLabel_), vals, 'var(--accent)', f) + '<div class="hw-note">평균 ' + f(Math.round(avg * 100) / 100) + ' · 주행거리 ÷ 충전기 충전량 (kWh를 모르는 소액 충전은 빠져 있어 실제보다 조금 높게 나올 수 있어요)</div>');
+  }
+
   // ---------- 홈: 위젯 ----------
   var HOME_RENDER = {
     goal: function (ctx) {

@@ -92,6 +92,8 @@
       <div class="kpi-grid" style="margin-bottom:18px;">
         <div class="kpi-card"><div class="label">전체 유지비</div><div class="value" id="vehicleTotalValue">-</div></div>
         <div class="kpi-card"><div class="label">1km당 충전비용</div><div class="value" id="vehicleCostPerKmValue">-</div></div>
+        <div class="kpi-card"><div class="label">전비 (1kWh당 주행)</div><div class="value" id="vehicleEffValue">-</div></div>
+        <div class="kpi-card"><div class="label">충전량</div><div class="value" id="vehicleKwhValue">-</div><div class="hint" id="vehicleWonPerKwh" style="margin:4px 0 0;"></div></div>
       </div>
       <div class="table-wrap">
         <table id="vehicleBreakdownTable">
@@ -110,6 +112,11 @@
     <div class="card">
       <h3>1km당 충전비용 추이</h3>
       <div id="vehicleCostPerKmBox" class="dt-stack"></div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h3>전비 추이 (km/kWh)</h3>
+      <div id="vehicleEffBox" class="dt-stack"></div>
     </div>
 
   </div>
