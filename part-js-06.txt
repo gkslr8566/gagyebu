@@ -1,9 +1,4 @@
-      '청약': buildDeltaSeries_(typeSeries['청약'], savingsBaselineByType['청약']),
-      'CMA': buildDeltaSeries_(typeSeries['CMA'], savingsBaselineByType['CMA']),
-      '투자': buildDeltaSeries_(typeSeries['투자'], 0)
-    };
-    var totalBaseline = cashStartBalance + savingsBaselineByType['적금'] + savingsBaselineByType['청약'] + savingsBaselineByType['CMA'];
-    var deltaTotalSeries = buildDeltaSeries_(totalSeries, totalBaseline);
+Series, totalBaseline);
 
     return {
       months: months, latestMonth: latestMonth,

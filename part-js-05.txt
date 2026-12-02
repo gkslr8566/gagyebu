@@ -5,7 +5,7 @@
   function normalizeMasterAccount_(m) {
     return {
       name: normStr(m['계좌명']),
-      type: normStr(m['유형']),
+      type: ASSET_TYPE_ALIAS[normStr(m['유형'])] || normStr(m['유형']),
       owner: normStr(m['소유자']),
       startBalance: parseAmount(m['시작잔액']),
       withdrawKeyword: normStr(m['출금키워드']),
@@ -33,7 +33,7 @@
     var months = (state.allMonths || []).slice().sort();
 
     var cashAccounts = accounts.filter(function (a) { return a.type === '현금성'; });
-    var savingsAccounts = accounts.filter(function (a) { return a.type === '적금' || a.type === '청약' || a.type === 'CMA'; });
+    var savingsAccounts = accounts.filter(function (a) { return ASSET_SAVING_TYPES.indexOf(a.type) >= 0; });
     var cashAccountNames = cashAccounts.map(function (a) { return a.name; });
 
     var perAccountDelta = {}; // 계좌명 -> { 연월: 증감액 }
@@ -42,6 +42,7 @@
     months.forEach(function (m) { cashDelta[m] = 0; });
 
     var unclassified = { amount: 0, items: [] };
+    var investPaid = {}; // 연월 -> 그 달 가계부에 '투자'로 기록한 금액(실제로 넣은 돈)
 
     (state.rows || []).forEach(function (row) {
       var type = normStr(row['수입/지출']);
@@ -61,6 +62,7 @@
         }
       }
 
+      if (type === '투자') investPaid[month] = (investPaid[month] || 0) + (-sc);
       if (type === '수입' || type === '지출' || type === '투자') {
         cashDelta[month] += sc;
         return;
@@ -157,22 +159,23 @@
     });
 
     // 유형별/총계 월별 시리즈
-    var typeSeries = { '현금성': {}, '적금': {}, '청약': {}, 'CMA': {}, '투자': {} };
+    var typeSeries = {};
+    ASSET_TYPES.forEach(function (t) { typeSeries[t] = {}; });
     var totalSeries = {};
     months.forEach(function (m) {
       typeSeries['현금성'][m] = cashSeries[m] || 0;
-      typeSeries['적금'][m] = 0; typeSeries['청약'][m] = 0; typeSeries['CMA'][m] = 0;
+      ASSET_SAVING_TYPES.forEach(function (t) { typeSeries[t][m] = 0; });
       savingsAccounts.forEach(function (a) {
         typeSeries[a.type][m] += (savingsSeries[a.name][m] || 0);
       });
       typeSeries['투자'][m] = investSeries[m] || 0;
-      totalSeries[m] = typeSeries['현금성'][m] + typeSeries['적금'][m] + typeSeries['청약'][m] + typeSeries['CMA'][m] + typeSeries['투자'][m];
+      totalSeries[m] = ASSET_TYPES.reduce(function (s, t) { return s + (typeSeries[t][m] || 0); }, 0);
     });
 
     var totalNow = latestMonth ? totalSeries[latestMonth] : 0;
     var cashNow = latestMonth ? cashSeries[latestMonth] : cashStartBalance;
-    var savingsOnlyNow = latestMonth ? typeSeries['적금'][latestMonth] : 0;
-    var subscriptionNow = latestMonth ? typeSeries['청약'][latestMonth] : 0;
+    var savingsOnlyNow = latestMonth ? typeSeries['고정 저축'][latestMonth] : 0;
+    var subscriptionNow = latestMonth ? typeSeries['비고정 저축'][latestMonth] : 0;
     var cmaNow = latestMonth ? typeSeries['CMA'][latestMonth] : 0;
 
     // 월별 "증감액"(그 달에 얼마가 추가/차감됐는지) 시리즈. 이미 계산해둔 누적 시리즈를
@@ -188,8 +191,18 @@
       });
       return out;
     }
-    var savingsBaselineByType = { '적금': 0, '청약': 0, 'CMA': 0 };
+    var savingsBaselineByType = {};
+    ASSET_SAVING_TYPES.forEach(function (t) { savingsBaselineByType[t] = 0; });
     savingsAccounts.forEach(function (a) { savingsBaselineByType[a.type] += a.startBalance; });
-    var deltaTypeSeries = {
-      '현금성': buildDeltaSeries_(typeSeries['현금성'], cashStartBalance),
-      '적금': buildDeltaSeries_(typeSeries['적금'], savingsBaselineByType['적금']),
+    var deltaTypeSeries = { '현금성': buildDeltaSeries_(typeSeries['현금성'], cashStartBalance) };
+    ASSET_SAVING_TYPES.forEach(function (t) { deltaTypeSeries[t] = buildDeltaSeries_(typeSeries[t], savingsBaselineByType[t]); });
+    deltaTypeSeries['투자'] = buildDeltaSeries_(typeSeries['투자'], 0);
+    // 투자 증감을 "실제로 넣은 돈(투자 납입)"과 "주가로 오르내린 금액(평가 변동)"으로 나눈다
+    deltaTypeSeries['투자 납입'] = {}; deltaTypeSeries['평가 변동'] = {};
+    months.forEach(function (m) {
+      var paid = investPaid[m] || 0;
+      deltaTypeSeries['투자 납입'][m] = paid;
+      deltaTypeSeries['평가 변동'][m] = (deltaTypeSeries['투자'][m] || 0) - paid;
+    });
+    var totalBaseline = cashStartBalance + ASSET_SAVING_TYPES.reduce(function (s, t) { return s + savingsBaselineByType[t]; }, 0);
+    var deltaTotalSeries = buildDeltaSeries_(total
