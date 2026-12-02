@@ -171,8 +171,11 @@
   // ---------- 자산 내역(순자산 추적) ----------
   var ASSET_MASTER_SHEET = '⚙️계좌 마스터';
   var ASSET_SNAPSHOT_SHEET = '📊RAW_자산스냅샷';
-  var ASSET_TYPES = ['현금성', '적금', '청약', 'CMA', '투자'];
-  var ASSET_TYPE_COLORS = { '현금성': '#3b82f6', '적금': '#10b981', '청약': '#f59e0b', 'CMA': '#a855f7', '투자': '#ef4444' };
+  var ASSET_TYPES = ['현금성', '비고정 저축', '고정 저축', 'CMA', '투자'];
+  var ASSET_SAVING_TYPES = ['비고정 저축', '고정 저축', 'CMA'];
+  var ASSET_TYPE_COLORS = { '현금성': '#3b82f6', '비고정 저축': '#14b8a6', '고정 저축': '#10b981', 'CMA': '#a855f7', '투자': '#ef4444', '투자 납입': '#f97316', '평가 변동': '#ef4444' };
+  // 예전 유형 이름(적금·청약·파킹)도 새 분류로 읽는다
+  var ASSET_TYPE_ALIAS = { '적금': '고정 저축', '청약': '고정 저축', '파킹': '비고정 저축' };
   var assetTotalChart = null;
   var assetTypeChart = null;
 

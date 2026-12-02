@@ -106,9 +106,9 @@
       <div>
         <label>유형</label>
         <select name="type" required>
-          <option value="현금성">현금성</option>
-          <option value="적금">적금</option>
-          <option value="청약">청약</option>
+          <option value="현금성">현금성 (입출금)</option>
+          <option value="비고정 저축">비고정 저축 (파킹·목적 저축)</option>
+          <option value="고정 저축">고정 저축 (도약·청약)</option>
           <option value="CMA">CMA</option>
           <option value="투자">투자 (참고용, 매매내역서에서 자동 계산)</option>
         </select>
@@ -142,8 +142,8 @@
       <div class="kpi-card"><div class="label">총 자산</div><div class="value" id="assetKpiTotal">-</div></div>
       <div class="kpi-card"><div class="label">현금성</div><div class="value" id="assetKpiCash">-</div></div>
       <div class="kpi-card"><div class="label">CMA</div><div class="value" id="assetKpiCma">-</div></div>
-      <div class="kpi-card"><div class="label">적금</div><div class="value" id="assetKpiSavingsOnly">-</div></div>
-      <div class="kpi-card"><div class="label">청약</div><div class="value" id="assetKpiSubscription">-</div></div>
+      <div class="kpi-card"><div class="label">고정 저축 (도약·청약)</div><div class="value" id="assetKpiSavingsOnly">-</div></div>
+      <div class="kpi-card"><div class="label">비고정 저축 (파킹)</div><div class="value" id="assetKpiSubscription">-</div></div>
       <div class="kpi-card"><div class="label">투자 평가금액</div><div class="value" id="assetKpiInvest">-</div></div>
     </div>
 
