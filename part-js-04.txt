@@ -174,8 +174,11 @@
   var ASSET_TYPES = ['현금성', '비고정 저축', '고정 저축', 'CMA', '투자'];
   var ASSET_SAVING_TYPES = ['비고정 저축', '고정 저축', 'CMA'];
   var ASSET_TYPE_COLORS = { '현금성': '#3b82f6', '비고정 저축': '#14b8a6', '고정 저축': '#10b981', 'CMA': '#a855f7', '투자': '#ef4444', '투자 납입': '#f97316', '평가 변동': '#ef4444' };
+  // 화면에 보이는 유형 이름(시트·코드 안에서는 '현금성' 그대로 씀)
+  var ASSET_TYPE_LABEL = { '현금성': '입출금 통장' };
+  function assetTypeLabel_(t) { return ASSET_TYPE_LABEL[t] || t; }
   // 예전 유형 이름(적금·청약·파킹)도 새 분류로 읽는다
-  var ASSET_TYPE_ALIAS = { '적금': '고정 저축', '청약': '고정 저축', '파킹': '비고정 저축' };
+  var ASSET_TYPE_ALIAS = { '적금': '고정 저축', '청약': '고정 저축', '파킹': '비고정 저축', '입출금 통장': '현금성', '해지': '현금성' }; // '해지': 다 쓰고 닫은 계좌 — 입출금 통장 풀에 합쳐 계산하고 목록에는 안 보임
   var assetTotalChart = null;
   var assetTypeChart = null;
 
