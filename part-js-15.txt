@@ -62,14 +62,15 @@
     if (!calc.months.length) { box.innerHTML = emptyBox_('표시할 데이터가 없어요'); return; }
     var ms = calc.months.slice(-8), latest = ms[ms.length - 1];
     var vals = ms.map(function (m) { return calc.deltaTotalSeries[m] || 0; });
-    var byType = ASSET_TYPES.map(function (t) { return { t: t, v: calc.deltaTypeSeries[t][latest] || 0 }; }).filter(function (x) { return x.v; });
+    var DELTA_ROWS = ['현금성', '비고정 저축', '고정 저축', 'CMA', '투자 납입', '평가 변동'];
+    var byType = DELTA_ROWS.map(function (t) { return { t: t, v: (calc.deltaTypeSeries[t] && calc.deltaTypeSeries[t][latest]) || 0 }; });
     var maxAbs = Math.max.apply(null, byType.map(function (x) { return Math.abs(x.v); }).concat([1]));
     box.innerHTML = dvbars_(ms.map(monthLabel_), vals) +
       (byType.length ? '<div class="dt-sub">' + monthLabel_(latest) + ' 유형별 증감</div><div class="hw-diverge">' + byType.map(function (x) {
         var w = Math.abs(x.v) / maxAbs * 50;
-        return '<div class="hw-dv-row"><span class="hw-dv-k">' + esc_(x.t) + '</span><div class="hw-dv-bar"><i class="hw-dv-mid"></i><i class="hw-dv-fill ' + (x.v > 0 ? 'good' : 'bad') + '" style="' + (x.v > 0 ? 'left:50%' : 'right:50%') + ';width:' + w + '%"></i></div><span class="hw-dv-v ' + (x.v > 0 ? 'good' : 'bad') + '">' + (x.v > 0 ? '+' : '') + short_(x.v) + '</span></div>';
+        return '<div class="hw-dv-row"><span class="hw-dv-k">' + esc_(x.t) + '</span><div class="hw-dv-bar"><i class="hw-dv-mid"></i><i class="hw-dv-fill ' + (x.v > 0 ? 'good' : 'bad') + '" style="' + (x.v > 0 ? 'left:50%' : 'right:50%') + ';width:' + w + '%"></i></div><span class="hw-dv-v ' + (x.v > 0 ? 'good' : (x.v < 0 ? 'bad' : '')) + '">' + (x.v > 0 ? '+' : '') + short_(x.v) + '</span></div>';
       }).join('') + '</div>' : '') +
-      '<div class="hw-foot">그 달에 늘어난(초록) 또는 줄어든(빨강) 금액이에요.</div>';
+      '<div class="hw-foot">그 달에 늘어난(초록) 또는 줄어든(빨강) 금액이에요. 투자 납입은 그 달 투자로 넣은 돈, 평가 변동은 주가로 오르내린 금액이에요(지난달까지는 월말 스냅샷, 이번 달은 현재가 기준).</div>';
   }
 
   // =====================================================================

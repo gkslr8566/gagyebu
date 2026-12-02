@@ -129,7 +129,10 @@
     var series = calc.savingsSeries || {};
     var debtGoal = HOME_CONFIG.debts.reduce(function (s, d) { return s + (d.inGoal ? d.amount : 0); }, 0);
     var debtAll = HOME_CONFIG.debts.reduce(function (s, d) { return s + d.amount; }, 0);
-    function excluded(name) { return HOME_CONFIG.goalExcludeKeywords.some(function (k) { return name.indexOf(k) >= 0; }); }
+    var accType = {};
+    accs.forEach(function (a) { accType[a.name] = a.type; });
+    // 1억 기준 = CMA + 고정 저축(도약·청약) − 차입금. 비고정 저축(파킹·목적 저축)은 뺀다.
+    function excluded(name) { return accType[name] === '비고정 저축' || HOME_CONFIG.goalExcludeKeywords.some(function (k) { return name.indexOf(k) >= 0; }); }
 
     var goalSeries = {}, savingsAllSeries = {}, nwSeries = {};
     var firstInvestIdx = -1;
