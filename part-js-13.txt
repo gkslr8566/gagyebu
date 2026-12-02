@@ -62,6 +62,9 @@
     if (!r.type || !m) return 'flex';
     if (m === '보험' && s.indexOf('자동차') >= 0) return 'flex';
     if (m === '차량관리비' && s.indexOf('자동차세') >= 0) return 'flex';
+    // 매달 나가는 십일조·수영 강습은 필수 변동비(헌금·다른 운동은 비고정비)
+    if (m === '교회' && s.indexOf('십일조') >= 0) return 'need';
+    if (m === '자기개발' && s.indexOf('수영') >= 0) return 'need';
     if (SPEND_FIXED.indexOf(m) >= 0) return 'fixed';
     if (SPEND_NEED.indexOf(m) >= 0) return 'need';
     return 'flex';

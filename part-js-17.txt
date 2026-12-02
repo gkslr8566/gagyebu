@@ -26,7 +26,7 @@
       var top = cur.items.slice().sort(function (x, y) { return y.amt - x.amt; }).slice(0, 3);
       var topHtml = top.length ? '<div class="hw-note">' + monthLabel_(ctx.month) + ' 비고정비 큰 것: ' + top.map(function (t) { return esc_(t.memo) + ' ' + man_(t.amt); }).join(' · ') + '</div>' : '';
       return head + '<div class="sp-list">' + rows + '</div>' + legend + topHtml +
-        '<div class="hw-foot">고정비: 주거·대출이자·보험·통신·구독·용돈 / 필수 변동비: 생활비·차량·교통·의료·미용 / 나머지는 비고정비</div>';
+        '<div class="hw-foot">고정비: 주거·대출이자·보험·통신·구독·용돈 / 필수 변동비: 생활비·차량·교통·의료·미용·십일조·수영 강습 / 나머지는 비고정비</div>';
     },
     rate: function (ctx) {
       var a = ctx.agg, inc = a.income;
