@@ -100,6 +100,161 @@
     Array.prototype.forEach.call(box.querySelectorAll('details.dt-cat'), function (el) {
       el.addEventListener('toggle', function () { ui.open[el.getAttribute('data-key')] = el.open; });
     });
+    try { renderFoodSpend_(); } catch (eFood) { console.error('식비 차트 오류', eFood); }
+  }
+
+  // ---------- 가계부 탭: 식비(외식·장보기·생필품) 월별 누적 막대 + 끌어서 바꾸는 기준선 ----------
+  var FOOD_ITEMS = [
+    { key: 'eat', name: '외식', color: '#257de0', ink: '#ffffff' },
+    { key: 'grocery', name: '장보기', color: '#f47230', ink: '#1f2430' },
+    { key: 'supplies', name: '생필품', color: '#00b894', ink: '#1f2430' }
+  ];
+  var FOOD_LIMIT_DEFAULT = 300000;
+  var foodSaveTimer_ = null;
+  function foodItemOf_(r) {
+    if (r.main !== '생활비') return null;
+    var s = r.sub || '';
+    if (s.indexOf('외식') >= 0) return 'eat';
+    if (s.indexOf('장보기') >= 0) return 'grocery';
+    return 'supplies'; // 생필품·빨래 등 나머지 생활비
+  }
+  function foodLimit_() {
+    var b = state.home && state.home.board;
+    var v = b && Number(b.foodLimit);
+    return v > 0 ? v : FOOD_LIMIT_DEFAULT;
+  }
+  function setFoodLimit_(v) {
+    v = Math.max(50000, Math.min(2000000, Math.round(v / 10000) * 10000));
+    if (!state.home.board) state.home.board = normalizeBoard_(cacheGet_('cache_home_board'));
+    state.home.board.foodLimit = v;
+    return v;
+  }
+  function saveFoodLimitSoon_() {
+    clearTimeout(foodSaveTimer_);
+    foodSaveTimer_ = setTimeout(function () {
+      var st = document.getElementById('foodSaveStatus');
+      saveBoard_(st ? { set textContent(v) { var el = document.getElementById('foodSaveStatus'); if (el) el.textContent = v.indexOf('저장했어요') === 0 ? '기준선을 저장했어요.' : v; } } : null);
+    }, 900);
+  }
+  function renderFoodSpend_() {
+    var anchor = document.getElementById('spendDetail');
+    if (!anchor) return;
+    if (!document.getElementById('foodSpendCss')) {
+      var css = document.createElement('style');
+      css.id = 'foodSpendCss';
+      css.textContent = '.fd-ctrl{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}' +
+        '.fd-step{display:flex;align-items:center;gap:10px;font-size:14px}' +
+        '.fd-step button{width:36px;height:36px;padding:0;font-size:18px}' +
+        '.fd-list{border-top:1px solid var(--border);margin-top:12px;padding-top:8px}' +
+        '.fd-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}' +
+        '.fd-good{color:var(--saving)}';
+      document.head.appendChild(css);
+    }
+    var box = document.getElementById('foodSpendBox');
+    if (!box) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.style.marginBottom = '20px';
+      card.innerHTML = '<div id="foodSpendBox"></div>';
+      anchor.parentNode.parentNode.insertBefore(card, anchor.parentNode);
+      box = document.getElementById('foodSpendBox');
+    }
+    var all = (state.allMonths || []).slice().sort();
+    if (!all.length) { box.innerHTML = '<h3>식비 (외식·장보기·생필품)</h3>' + emptyBox_('기록이 없어요'); return; }
+    var sel = (state.spendUI && state.spendUI.month && all.indexOf(state.spendUI.month) >= 0) ? state.spendUI.month : all[all.length - 1];
+    var selIdx = all.indexOf(sel);
+    var months = all.slice(Math.max(0, selIdx - 7), selIdx + 1);
+    var avgMonths = all.slice(Math.max(0, selIdx - 3), selIdx);
+    var want = months.concat(avgMonths);
+    var by = {};
+    want.forEach(function (m) { by[m] = { eat: 0, grocery: 0, supplies: 0 }; });
+    (state.rows || []).map(parseRow).forEach(function (r) {
+      if (!by[r.yearMonth]) return;
+      if (r.type && r.type !== '지출') return;
+      var k = foodItemOf_(r);
+      if (k) by[r.yearMonth][k] += r.applied;
+    });
+    var totals = months.map(function (m) { var o = by[m]; return o.eat + o.grocery + o.supplies; });
+    var limit = foodLimit_();
+    var man1 = function (v) { return (Math.round(v / 1000) / 10).toFixed(1); };
+
+    var W = 340, H = 236, L = 30, R = 46, T = 20, B = 22;
+    var maxTot = Math.max.apply(null, totals.concat([1]));
+    var top = Math.ceil(Math.max(maxTot, limit) * 1.12 / 100000) * 100000;
+    var n = months.length, slot = (W - L - R) / n, bw = Math.min(30, slot * 0.72);
+    function y(v) { return T + (H - T - B) * (1 - v / top); }
+    var svg = '';
+    var step = top > 800000 ? 200000 : (top > 400000 ? 200000 : 100000);
+    for (var g = 0; g <= top; g += step) {
+      svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
+        '<text x="' + (L - 4) + '" y="' + (y(g) + 3.5).toFixed(1) + '" font-size="9.5" text-anchor="end" fill="var(--muted)">' + Math.round(g / 10000) + '만</text>';
+    }
+    months.forEach(function (m, i) {
+      var cx = L + slot * i + slot / 2, x0 = cx - bw / 2, acc = 0, o = by[m];
+      var live = FOOD_ITEMS.filter(function (it) { return o[it.key] > 0; });
+      live.forEach(function (it, k) {
+        var v = o[it.key], y1 = y(acc + v), y0 = y(acc), h = Math.max(1, y0 - y1 - (k < live.length - 1 ? 1.5 : 0));
+        var isTop = k === live.length - 1;
+        svg += '<path d="' + (isTop
+          ? ('M' + x0.toFixed(1) + ' ' + (y1 + h).toFixed(1) + ' V' + (y1 + 4).toFixed(1) + ' Q' + x0.toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x0 + 4).toFixed(1) + ' ' + y1.toFixed(1) + ' H' + (x0 + bw - 4).toFixed(1) + ' Q' + (x0 + bw).toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x0 + bw).toFixed(1) + ' ' + (y1 + 4).toFixed(1) + ' V' + (y1 + h).toFixed(1) + ' Z')
+          : ('M' + x0.toFixed(1) + ' ' + y1.toFixed(1) + ' h' + bw.toFixed(1) + ' v' + h.toFixed(1) + ' h' + (-bw).toFixed(1) + ' Z')) +
+          '" fill="' + it.color + '"><title>' + esc_(monthLabel_(m) + ' ' + it.name + ' ' + man_(v)) + '</title></path>';
+        if (h >= 13) svg += '<text x="' + cx.toFixed(1) + '" y="' + (y1 + h / 2 + 3.5).toFixed(1) + '" font-size="9.5" font-weight="600" text-anchor="middle" fill="' + it.ink + '" pointer-events="none">' + man1(v) + '</text>';
+        acc += v;
+      });
+      var over = totals[i] > limit;
+      if (totals[i] > 0) svg += '<text x="' + cx.toFixed(1) + '" y="' + (y(totals[i]) - 5).toFixed(1) + '" font-size="10.5" font-weight="700" text-anchor="middle" stroke="var(--card)" stroke-width="3" paint-order="stroke" fill="' + (over ? 'var(--expense)' : 'var(--text)') + '">' + man1(totals[i]) + '</text>';
+      svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 7) + '" font-size="10" text-anchor="middle" fill="' + (m === sel ? 'var(--text)' : 'var(--muted)') + '"' + (m === sel ? ' font-weight="700"' : '') + '>' + monthLabel_(m) + '</text>';
+    });
+    var ly = y(limit), hx = W - R + 6;
+    svg += '<g id="foodLimitLine"><line x1="' + L + '" x2="' + (hx + 2) + '" y1="' + ly.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="var(--text)" stroke-width="1.3" stroke-dasharray="4 3"/>' +
+      '<g id="foodHandle" style="cursor:ns-resize;touch-action:none;"><rect x="' + (hx - 4) + '" y="' + (ly - 20).toFixed(1) + '" width="48" height="40" fill="transparent"/>' +
+      '<rect x="' + hx + '" y="' + (ly - 10).toFixed(1) + '" width="40" height="20" rx="10" fill="var(--text)"/>' +
+      '<text id="foodHandleTxt" x="' + (hx + 20) + '" y="' + (ly + 3.5).toFixed(1) + '" font-size="10.5" font-weight="700" text-anchor="middle" fill="var(--card)">' + Math.round(limit / 10000) + '만</text></g></g>';
+
+    var overN = totals.filter(function (t) { return t > limit; }).length;
+    var cur = by[sel], rowsHtml = FOOD_ITEMS.map(function (it) {
+      var v = cur[it.key], avg = avgMonths.length ? avgMonths.reduce(function (s, m) { return s + by[m][it.key]; }, 0) / avgMonths.length : null;
+      var d = avg === null ? null : v - avg;
+      return '<div class="hw-kv hw-line"><span><i class="fd-dot" style="background:' + it.color + '"></i>' + it.name + ' ' + man_(v) + '</span>' +
+        (d === null ? '' : '<b class="' + (d > 0 ? 'hw-warn' : 'fd-good') + '">' + (d > 0 ? '+' : '−') + man_(Math.abs(d)) + '</b>') + '</div>';
+    }).join('');
+
+    box.innerHTML = '<div class="toolbar"><h3 style="margin:0;">식비 (외식·장보기·생필품)</h3><span class="hint">단위: 만 원</span></div>' +
+      legend_(FOOD_ITEMS.map(function (it) { return { name: it.name, color: it.color }; })) +
+      '<svg id="foodSvg" class="hw-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="월별 식비 누적 막대와 기준선">' + svg + '</svg>' +
+      '<div class="fd-ctrl"><div class="fd-step"><button type="button" class="btn-secondary" id="foodMinus" aria-label="기준선 1만 원 내리기">−</button>' +
+      '<span>기준 <b id="foodLimitTxt">' + man_(limit) + '</b></span>' +
+      '<button type="button" class="btn-secondary" id="foodPlus" aria-label="기준선 1만 원 올리기">+</button></div>' +
+      '<span class="hint" id="foodOverTxt">' + (overN ? (n + '개월 중 ' + overN + '개월 기준 초과') : '모든 달 기준 안') + '</span></div>' +
+      '<div class="fd-list"><div class="hw-kv" style="color:var(--muted);font-size:12px;"><span>' + monthLabel_(sel) + ' 품목별</span><span>' + (avgMonths.length ? '최근 ' + avgMonths.length + '개월 평균 대비' : '') + '</span></div>' + rowsHtml + '</div>' +
+      '<div class="hint" style="margin-top:6px;">점선 끝 손잡이를 위아래로 끌거나 − / + 로 1만 원씩 바꿔요. 바꾼 값은 시트에 저장돼 두 사람 폰에 같이 보여요. <span id="foodSaveStatus"></span></div>';
+
+    function bump(delta) { setFoodLimit_(foodLimit_() + delta); renderFoodSpend_(); saveFoodLimitSoon_(); }
+    document.getElementById('foodMinus').addEventListener('click', function () { bump(-10000); });
+    document.getElementById('foodPlus').addEventListener('click', function () { bump(10000); });
+
+    var svgEl = document.getElementById('foodSvg'), handle = document.getElementById('foodHandle'), dragging = false;
+    function valueAt(ev) {
+      var r = svgEl.getBoundingClientRect();
+      var py = (ev.clientY - r.top) * (H / r.height);
+      return (1 - (py - T) / (H - T - B)) * top;
+    }
+    handle.addEventListener('pointerdown', function (ev) { dragging = true; handle.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+    handle.addEventListener('pointermove', function (ev) {
+      if (!dragging) return;
+      var v = setFoodLimit_(Math.min(top, Math.max(0, valueAt(ev))));
+      var yy = y(v);
+      var grp = document.getElementById('foodLimitLine');
+      grp.querySelector('line').setAttribute('y1', yy.toFixed(1)); grp.querySelector('line').setAttribute('y2', yy.toFixed(1));
+      var rects = handle.querySelectorAll('rect');
+      rects[0].setAttribute('y', (yy - 20).toFixed(1)); rects[1].setAttribute('y', (yy - 10).toFixed(1));
+      var t = document.getElementById('foodHandleTxt'); t.setAttribute('y', (yy + 3.5).toFixed(1)); t.textContent = Math.round(v / 10000) + '만';
+      document.getElementById('foodLimitTxt').textContent = man_(v);
+    });
+    function endDrag() { if (!dragging) return; dragging = false; renderFoodSpend_(); saveFoodLimitSoon_(); }
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
   }
 
   // =====================================================================

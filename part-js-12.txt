@@ -51,7 +51,9 @@
       hidden[id] = wasKnown ? !!(b.hidden && b.hidden[id]) : !!d.hidden[id];
       size[id] = (b.size && (b.size[id] === 'full' || b.size[id] === 'half')) ? b.size[id] : d.size[id];
     });
-    return { order: order, hidden: hidden, size: size };
+    var out = { order: order, hidden: hidden, size: size };
+    if (Number(b.foodLimit) > 0) out.foodLimit = Number(b.foodLimit); // 가계부 탭 식비 기준선
+    return out;
   }
 
   function loadBoard_() {
