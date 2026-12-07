@@ -1,16 +1,35 @@
 
   :root {
-    --bg: #f5f6f8;
+    color-scheme: light dark;
+    --bg: #f2f2f7;
     --card: #ffffff;
-    --text: #1f2430;
-    --muted: #737a8c;
-    --border: #e6e8ee;
-    --income: #3b82f6;
-    --expense: #ef4444;
-    --saving: #10b981;
-    --invest: #f59e0b;
-    --accent: #6366f1;
-    --radius: 14px;
+    --text: #000000;
+    --muted: #8e8e93;
+    --border: #e5e5ea;
+    --income: #007aff;
+    --expense: #ff3b30;
+    --saving: #34c759;
+    --invest: #ff9500;
+    --accent: #007aff;
+    --radius: 16px;
+    /* 리퀴드 글라스(라이트 = 순정형: 유리는 탭 바·버튼·선택 칸에만) */
+    --glass-bg: rgba(255,255,255,0.56);
+    --glass-hi: rgba(255,255,255,0.95);
+    --glass-edge: rgba(255,255,255,0.65);
+    --glass-shadow: 0 8px 28px rgba(0,0,0,0.13);
+    --glass-ink: #1c1c1e;
+    --lens: rgba(120,120,128,0.16);
+    --tab-bg: rgba(255,255,255,0.62);
+    --hdr-a: rgba(242,242,247,0.96);
+    --hdr-b: rgba(242,242,247,0);
+    --bar-glass: rgba(242,242,247,0.78);
+    --hairline: rgba(0,0,0,0.18);
+    --field: #ffffff;
+    --pill: rgba(120,120,128,0.12);
+    --tile: #f2f2f7;
+    --modal-bg: #ffffff;
+    --sheet-bg: #ffffff;
+    --row-hover: #f2f2f7;
   }
   * { box-sizing: border-box; }
   body {
@@ -21,8 +40,8 @@
     padding-bottom: 60px;
   }
   header {
-    background: linear-gradient(135deg, #4f46e5, #6366f1);
-    color: white;
+    background: linear-gradient(to bottom, var(--hdr-a) 55%, var(--hdr-b));
+    color: var(--text);
     padding: 20px 24px;
     /* 아이폰 홈 화면 앱: 상태표시줄(시계·다이내믹 아일랜드) 아래로 내용이 들어가지 않게 */
     padding-top: calc(20px + env(safe-area-inset-top, 0px));
@@ -41,7 +60,7 @@
     border-radius: 999px;
     background: rgba(255,255,255,0.18);
   }
-  .badge.live { background: #10b98133; }
+  .badge.live { background: rgba(52,199,89,0.2); }
   button {
     cursor: pointer;
     border: none;
@@ -69,7 +88,7 @@
     padding: 9px 12px;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: white;
+    background: var(--field);
     /* 16px 이상이어야 iOS Safari가 입력창 탭할 때 화면을 자동으로 확대하지 않음(그 확대/축소가
        "화면 크기가 계속 움직이는" 것처럼 보이는 원인이었음) */
     font-size: 16px;
@@ -129,7 +148,7 @@
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
   th { color: var(--muted); font-weight: 600; font-size: 12px; }
-  tr:hover td { background: #fafbff; }
+  tr:hover td { background: var(--row-hover); }
   .amt-pos { color: var(--income); font-weight: 600; }
   .amt-neg { color: var(--expense); font-weight: 600; }
   /* 주식 손익/수익률은 국내 관행대로 상승(+)은 빨강, 하락(-)은 파랑으로 표시 (가계부 수입/지출과는 반대) */
@@ -152,7 +171,7 @@
   }
   .modal-backdrop.open { display: flex; }
   .modal {
-    background: white; border-radius: 16px; padding: 22px; width: 90%; max-width: 460px;
+    background: var(--modal-bg); color: var(--text); border-radius: 16px; padding: 22px; width: 90%; max-width: 460px;
   }
   .modal h3 { margin-top: 0; }
   .modal .field { margin-bottom: 12px; }
@@ -179,7 +198,7 @@
   .mini-filter-bar select { font-size: 16px; padding: 7px 10px; }
 
   .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-  .seg-btn { border: none; background: white; padding: 7px 12px; font-size: 12px; cursor: pointer; color: var(--muted); font-weight: 600; }
+  .seg-btn { border: none; background: transparent; padding: 7px 12px; font-size: 12px; cursor: pointer; color: var(--muted); font-weight: 600; }
   .seg-btn.active { background: var(--accent); color: white; }
 
   .ratio-summary { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
