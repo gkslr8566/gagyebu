@@ -3,21 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <script>var __SELF_URL = null; /* GitHub Pages 판: 서버 주소는 ⚙ 설정에 입력 */</script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
 <title>재정관리</title>
 <!-- 휴대폰 홈 화면에 추가했을 때 브라우저 주소창 없이 앱처럼(standalone) 열리도록 하는 메타 태그.
      Index.html(Apps Script로 서빙되는 버전)에서는 아래 스크립트가 manifest.json 링크도 동적으로 추가한다. -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="재정관리">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#232326">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<meta name="color-scheme" content="light dark">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 </head>
 <body>
-<div id="boot" style="font-family:-apple-system,sans-serif;color:#6b7280;text-align:center;padding:40vh 16px 0;">불러오는 중…</div>
+<style>html,body{background:#f2f2f7;margin:0}@media (prefers-color-scheme: dark){html,body{background:#000}}</style>
+<div id="boot" style="font-family:-apple-system,sans-serif;color:#8e8e93;text-align:center;padding:40vh 16px 0;">불러오는 중…</div>
 <script>
 // 화면 조각들을 순서대로 받아서 하나로 합친다. (조각으로 나눠 두면 고칠 때 바뀐 조각만 올리면 됨)
 (function () {

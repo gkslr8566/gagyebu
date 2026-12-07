@@ -7,7 +7,7 @@
       if (!rows.length) return '<div class="hw-empty">이 달 지출이 없어요</div>';
       var max = rows[0][1];
       return rows.slice(0, 7).map(function (r) {
-        return '<div class="hw-kv"><span>' + esc_(r[0]) + '</span><b>' + man_(r[1]) + '</b></div>' + bar_(r[1], max, '#3b82f6', 7);
+        return '<div class="hw-kv"><span>' + esc_(r[0]) + '</span><b>' + man_(r[1]) + '</b></div>' + bar_(r[1], max, '#007aff', 7);
       }).join('');
     },
     heat: function (ctx) {
@@ -32,7 +32,7 @@
     nwcompose: function (ctx) {
       var A = ctx.asset;
       var sav = A.latest ? A.savingsAllSeries[A.latest] : 0;
-      var items = [['보증금', HOME_CONFIG.deposit, '#6366f1'], ['적금·청약·CMA', sav, '#10b981'], ['투자', A.investNow, '#f59e0b']];
+      var items = [['보증금', HOME_CONFIG.deposit, '#5856d6'], ['적금·청약·CMA', sav, '#34c759'], ['투자', A.investNow, '#ff9500']];
       var total = items.reduce(function (s, x) { return s + x[1]; }, 0);
       var scale = Math.max(total, A.debtAll);
       function stack(list) {
@@ -75,7 +75,7 @@
     },
     nwtrend: function (ctx) {
       var A = ctx.asset, ms = A.nwMonths.slice(-12);
-      return lineSvg_(ms.map(monthLabel_), ms.map(function (m) { return A.nwSeries[m]; }), '#6366f1', man_) +
+      return lineSvg_(ms.map(monthLabel_), ms.map(function (m) { return A.nwSeries[m]; }), '#5856d6', man_) +
         '<div class="hw-foot">투자 평가액 기록이 있는 달부터 · 입출금 통장 제외</div>';
     },
     accounts: function (ctx) {

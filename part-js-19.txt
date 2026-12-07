@@ -8,7 +8,7 @@
       if (!ms.length) return '<div class="hw-empty">매도 기록이 없어요</div>';
       var cum = 0, vals = ms.map(function (m) { cum += rb[m]; return cum; });
       var last = rb[ms[ms.length - 1]];
-      return lineSvg_(ms.map(monthLabel_), vals, '#10b981', man_) +
+      return lineSvg_(ms.map(monthLabel_), vals, '#34c759', man_) +
         '<div class="hw-kv"><span>' + monthLabel_(ms[ms.length - 1]) + ' 실현손익</span><b class="' + (last >= 0 ? 'stock-pos' : 'stock-neg') + '">' + signed_(last, man_) + '</b></div>';
     },
     car: function () {
@@ -18,7 +18,7 @@
       var vals = ms.map(function (m) { var b = v.byMonth[m] || {}; return (b.충전 || 0) / v.mileageMap[m]; });
       var max = Math.max.apply(null, vals);
       return ms.map(function (m, i) {
-        return '<div class="hw-kv"><span>' + monthLabel_(m) + ' · ' + Math.round(v.mileageMap[m]).toLocaleString('ko-KR') + 'km</span><b>' + Math.round(vals[i]) + '원/km</b></div>' + bar_(vals[i], max, '#a855f7', 8);
+        return '<div class="hw-kv"><span>' + monthLabel_(m) + ' · ' + Math.round(v.mileageMap[m]).toLocaleString('ko-KR') + 'km</span><b>' + Math.round(vals[i]) + '원/km</b></div>' + bar_(vals[i], max, '#af52de', 8);
       }).join('') + '<div class="hw-foot">충전비 ÷ 주행거리 (톨비 제외)</div>';
     }
   };
@@ -83,6 +83,7 @@
       '<button type="button" class="btn-secondary" id="homeResetBtn">기본값</button>' +
       '<button type="button" class="btn-primary" id="homeSaveBtn">저장</button></div></div>' +
       '<div class="hint">켜기/끄기, ↑↓로 순서, 반/전체로 크기를 바꿔요. 저장하면 다른 기기에도 같은 보드가 보여요.</div>' +
+      '<label class="he-goal">저축·투자 목표 <input type="number" min="10" max="90" step="5" inputmode="numeric" data-he="goal" value="' + Math.round(((b.savingGoal || 0.5) * 100)) + '"> % <span class="hint">(저축률·투자율 위젯의 점선)</span></label>' +
       '<div class="he-list">' + b.order.map(function (id, i) {
         return '<div class="he-row' + (b.hidden[id] ? ' off' : '') + '">' +
           '<label class="he-name"><input type="checkbox" data-he="toggle" data-id="' + id + '"' + (b.hidden[id] ? '' : ' checked') + '> ' + esc_(titleOf[id]) + '</label>' +

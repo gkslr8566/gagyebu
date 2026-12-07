@@ -186,11 +186,25 @@
     wpkEl.textContent = (kwh && kwh > 0 && b.충전 > 0) ? '1kWh당 ' + Math.round(b.충전 / kwh).toLocaleString('ko-KR') + '원' : '';
     effEl.textContent = (km && km > 0 && kwh && kwh > 0) ? (Math.round((km / kwh) * 100) / 100).toLocaleString('ko-KR') + 'km/kWh' : '-';
 
-    var mileageRow = '<tr><td>🚗 주행거리</td><td style="text-align:right;">' + ((km && km > 0) ? km.toLocaleString('ko-KR') + 'km' : '-') + '</td></tr>' +
-      '<tr><td>⚡ 충전량</td><td style="text-align:right;">' + ((kwh && kwh > 0) ? kwhFmt(kwh) : '-') + '</td></tr>';
-    document.getElementById('vehicleBreakdownBody').innerHTML = mileageRow + VEHICLE_CATS.map(function (c) {
-      return '<tr><td>' + VEHICLE_LABELS[c] + '</td><td style="text-align:right;">' + won(b[c] || 0) + '</td></tr>';
-    }).join('') + '<tr style="font-weight:600;"><td>합계</td><td style="text-align:right;">' + won(total) + '</td></tr>';
+    // 항목별: 홈 위젯처럼 한 줄 목록 + 막대 (0원 항목은 한 줄로 모음)
+    var vMax = Math.max.apply(null, VEHICLE_CATS.map(function (c) { return b[c] || 0; }).concat([1]));
+    var zeros = VEHICLE_CATS.filter(function (c) { return !(b[c] > 0); });
+    var lines = VEHICLE_CATS.filter(function (c) { return b[c] > 0; }).sort(function (x, y) { return b[y] - b[x]; }).map(function (c) {
+      return '<div class="vh-row"><div class="hw-kv"><span>' + esc_(VEHICLE_LABELS[c].replace(/^\S+\s/, '')) + '</span><b>' + won(b[c]) + '</b></div>' + bar_(b[c], vMax, 'var(--accent)', 6) + '</div>';
+    }).join('');
+    var mileage = '<div class="hw-kv hw-line"><span>주행거리</span><b>' + ((km && km > 0) ? km.toLocaleString('ko-KR') + 'km' : '-') + '</b></div>';
+    document.getElementById('vehicleBreakdownBody').innerHTML = (lines || emptyBox_('이 달 차량 지출이 없어요')) + mileage +
+      (zeros.length ? '<div class="hw-note">0원: ' + zeros.map(function (c) { return esc_(VEHICLE_LABELS[c].replace(/^\S+\s/, '')); }).join(' · ') + '</div>' : '');
+    // 전월 대비
+    var pIdx = calc.months.indexOf(ym), pm = pIdx > 0 ? calc.months[pIdx - 1] : null;
+    var deltaEl = document.getElementById('vehicleTotalDelta');
+    if (deltaEl) {
+      if (pm && calc.byMonth[pm]) {
+        var pt = VEHICLE_CATS.reduce(function (s2, c) { return s2 + (calc.byMonth[pm][c] || 0); }, 0), dv = total - pt;
+        deltaEl.className = 'hw-delta ' + (dv <= 0 ? 'up' : 'down');
+        deltaEl.textContent = '전월 대비 ' + (dv > 0 ? '+' : '') + man_(dv);
+      } else { deltaEl.textContent = ''; }
+    }
 
     renderVehicleTotalChart_(calc);
     renderVehicleCostPerKmChart_(calc);

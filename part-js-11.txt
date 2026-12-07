@@ -37,39 +37,6 @@
         });
       });
     }
-    document.getElementById('toggleTradeFormBtn').addEventListener('click', function () {
-      var form = document.getElementById('tradeForm');
-      form.style.display = (form.style.display === 'none') ? 'grid' : 'none';
-    });
-    document.getElementById('cancelTradeFormBtn').addEventListener('click', function () {
-      document.getElementById('tradeForm').style.display = 'none';
-    });
-    document.getElementById('tradeForm').addEventListener('submit', submitTrade);
-
-    document.getElementById('exportTradeSummaryBtn').addEventListener('click', openTradeSummaryModal_);
-    document.getElementById('closeTradeSummaryBtn').addEventListener('click', function () {
-      document.getElementById('tradeSummaryModal').classList.remove('open');
-    });
-    document.getElementById('copyTradeSummaryBtn').addEventListener('click', copyTradeSummaryToClipboard_);
-
-    // 종목명 입력 시, 과거에 같은 종목명으로 입력했던 종목코드/섹터가 있으면 자동으로 채워준다.
-    // 사용자가 직접 수정한 값은 덮어쓰지 않도록, 마지막으로 "자동으로 채운 값"을 기억해두고
-    // 그 값 그대로일 때만(=아직 손으로 안 고쳤을 때만) 다시 채운다.
-    document.getElementById('tradeNameInput').addEventListener('input', function () {
-      var info = (state.tradeUI.nameInfo || {})[this.value];
-      if (!info) return;
-      var codeEl = document.getElementById('tradeCodeInput');
-      var sectorEl = document.getElementById('tradeSectorInput');
-      if (codeEl && info.code && (!codeEl.value || codeEl.value === codeEl.dataset.autofilled)) {
-        codeEl.value = info.code;
-        codeEl.dataset.autofilled = info.code;
-      }
-      if (sectorEl && info.sector && (!sectorEl.value || sectorEl.value === sectorEl.dataset.autofilled)) {
-        sectorEl.value = info.sector;
-        sectorEl.dataset.autofilled = info.sector;
-      }
-    });
-
     document.getElementById('toggleAssetFormBtn').addEventListener('click', function () {
       var form = document.getElementById('assetForm');
       form.style.display = (form.style.display === 'none') ? 'grid' : 'none';

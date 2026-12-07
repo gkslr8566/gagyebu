@@ -5,7 +5,12 @@
       if (!t) return;
       var b = state.home.board;
       if (t.id === 'homeSaveBtn') { saveBoard_(document.getElementById('homeSaveStatus')); return; }
-      if (t.id === 'homeResetBtn') { state.home.board = defaultBoard_(); renderHomeTab_(); return; }
+      if (t.id === 'homeResetBtn') {
+        var keep = state.home.board || {}, nb = defaultBoard_();
+        if (keep.foodLimit) nb.foodLimit = keep.foodLimit;
+        if (keep.savingGoal) nb.savingGoal = keep.savingGoal;
+        state.home.board = nb; renderHomeTab_(); return;
+      }
       var id = t.getAttribute('data-id'), act = t.getAttribute('data-he');
       if (act === 'toggle') return; // 체크박스는 change에서 처리
       var i = b.order.indexOf(id);
@@ -16,6 +21,12 @@
     });
     document.getElementById('homeEditor').addEventListener('change', function (e) {
       var t = e.target;
+      if (t.getAttribute('data-he') === 'goal') {
+        var g = Math.max(10, Math.min(90, Number(t.value) || 50));
+        state.home.board.savingGoal = g / 100;
+        renderHomeTab_();
+        return;
+      }
       if (t.getAttribute('data-he') !== 'toggle') return;
       state.home.board.hidden[t.getAttribute('data-id')] = !t.checked;
       renderHomeTab_();

@@ -67,21 +67,6 @@
     state.tradeUI.account = prevAccount;
     if (prevAccount) accSel.value = prevAccount;
 
-    document.getElementById('tradeAccountList').innerHTML = accounts.map(function (a) { return '<option value="' + a + '">'; }).join('');
-    var names = Array.from(new Set(calc.rows.map(function (r) { return r.name; }).filter(Boolean))).sort();
-    document.getElementById('tradeNameList').innerHTML = names.map(function (n) { return '<option value="' + n + '">'; }).join('');
-
-    // 종목명 -> {code, sector} 매핑. 과거에 입력된 값 중 가장 최근(마지막) 것을 사용해서,
-    // 새 매매 입력 폼에서 종목명을 입력하면 종목코드/섹터를 자동으로 채워준다.
-    var nameInfo = {};
-    calc.rows.forEach(function (r) {
-      if (!r.name) return;
-      if (!nameInfo[r.name]) nameInfo[r.name] = {};
-      if (r.code) nameInfo[r.name].code = r.code;
-      if (r.sector) nameInfo[r.name].sector = r.sector;
-    });
-    state.tradeUI.nameInfo = nameInfo;
-
     var noAccountEl = document.getElementById('tradeNoAccountEmpty');
     var contentEl = document.getElementById('tradeContent');
     if (!accounts.length) {
@@ -142,17 +127,13 @@
       hEmpty.style.display = 'block';
     } else {
       hEmpty.style.display = 'none';
-      tbody.innerHTML = holdingsRendered.map(function (h) {
+      var hMax = Math.max.apply(null, holdingsRendered.map(function (h) { return h.valuation; }).concat([1]));
+      tbody.innerHTML = holdingsRendered.slice().sort(function (x, y) { return y.valuation - x.valuation; }).map(function (h) {
         var pnlClass = h.pnl > 0 ? 'stock-pos' : (h.pnl < 0 ? 'stock-neg' : '');
-        return '<tr>' +
-          '<td>' + h.name + '</td>' +
-          '<td style="text-align:right;">' + h.qty.toLocaleString('ko-KR') + '</td>' +
-          '<td style="text-align:right;">' + won(h.avgCost) + '</td>' +
-          '<td style="text-align:right;">' + (h.currentPrice !== null ? won(h.currentPrice) : '-') + '</td>' +
-          '<td style="text-align:right;">' + won(h.valuation) + '</td>' +
-          '<td style="text-align:right;" class="' + pnlClass + '">' + won(h.pnl) + '</td>' +
-          '<td style="text-align:right;" class="' + pnlClass + '">' + pct(h.ret) + '</td>' +
-          '</tr>';
+        return '<div class="rl-row"><div class="hw-kv"><span class="rl-name">' + esc_(h.name) + '</span><b>' + won(h.valuation) + '</b></div>' +
+          bar_(Math.max(0, h.valuation), hMax, 'var(--invest)', 5) +
+          '<div class="rl-meta rl-split"><span>' + h.qty.toLocaleString('ko-KR') + '주 · 평단 ' + won(h.avgCost) + ' · 현재 ' + (h.currentPrice !== null ? won(h.currentPrice) : '-') + '</span>' +
+          '<span class="' + pnlClass + '">' + (h.pnl > 0 ? '+' : '') + won(h.pnl) + ' (' + pct(h.ret) + ')</span></div></div>';
       }).join('');
     }
 

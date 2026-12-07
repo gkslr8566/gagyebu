@@ -69,10 +69,10 @@
     if (!calc.months.length) { box.innerHTML = emptyBox_('표시할 데이터가 없어요'); return; }
     var ms = calc.months.slice(-8);
     var groups = [
-      { name: '충전', color: '#10b981', cats: ['충전'] },
-      { name: '톨비', color: '#3b82f6', cats: ['톨비'] },
-      { name: '보험', color: '#a855f7', cats: ['보험'] },
-      { name: '그 외', color: '#cbd5e1', cats: ['세차', '소모품', '수리', '주차', '기타'] }
+      { name: '충전', color: '#34c759', cats: ['충전'] },
+      { name: '톨비', color: '#007aff', cats: ['톨비'] },
+      { name: '보험', color: '#af52de', cats: ['보험'] },
+      { name: '그 외', color: '#c7c7cc', cats: ['세차', '소모품', '수리', '주차', '기타'] }
     ];
     var series = groups.map(function (g) {
       return { name: g.name, color: g.color, values: ms.map(function (m) { var b = calc.byMonth[m] || {}; return g.cats.reduce(function (s, c) { return s + (b[c] || 0); }, 0); }) };

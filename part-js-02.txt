@@ -18,6 +18,24 @@
     });
   }
 
+  var TAB_TITLE = { home: '홈', ledger: '가계부', assets: '자산', trades: '투자', vehicle: '차량' };
+  (function () {
+    var hdr = document.querySelector('header'), ticking = false;
+    if (!hdr) return;
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () { hdr.classList.toggle('scrolled', window.scrollY > 24); ticking = false; });
+    }, { passive: true });
+  })();
+  // 연동 상태: 정상이면 숨기고, 실패·불안정·미연동일 때만 제목 아래 한 줄로 알림
+  function setSyncWarn_(msg) {
+    var el = document.getElementById('syncWarn');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
   function refreshAll() {
     var badge = document.getElementById('statusBadge');
     var label = document.getElementById('dataSourceLabel');
@@ -28,6 +46,7 @@
       badge.textContent = '미연동';
       badge.className = 'badge';
       label.textContent = '구글시트와 연동되지 않았습니다. ⚙ 시트 연동 설정에서 URL을 등록하세요.';
+      setSyncWarn_('시트와 연결되지 않았어요. 오른쪽 위 설정에서 주소를 넣어 주세요.');
       afterLoad();
       return;
     }
@@ -40,21 +59,25 @@
         badge.textContent = '연동 실패';
         badge.className = 'badge';
         label.textContent = '⚠ ' + (result.error || '연동에 실패했습니다.');
+        setSyncWarn_('⚠ 불러오지 못했어요: ' + (result.error || '연동 실패') + ' (새로고침을 눌러 보세요)');
         state.rows = loadSeedData();
       } else if (result.fromCache) {
         badge.textContent = '연결 불안정 (최근 데이터 표시)';
         badge.className = 'badge';
         label.textContent = '⚠ 네트워크가 불안정해서 최신 데이터를 못 불러왔어요. 마지막으로 성공했던 데이터(' + rows.length + '건)를 보여주는 중입니다. 잠시 후 "↻ 새로고침"을 다시 눌러보세요.';
+        setSyncWarn_('⚠ 연결이 불안정해서 마지막으로 받은 데이터를 보여주는 중이에요. 잠시 후 새로고침해 주세요.');
         state.rows = rows;
       } else if (rows.length === 0) {
         badge.textContent = '연동됨 · 0건';
         badge.className = 'badge';
         label.textContent = '⚠ 시트 연결은 됐지만 "' + LEDGER_SHEET + '" 탭에서 데이터를 찾지 못했습니다. Apps Script가 이 스프레드시트에 바인딩되어 있는지, 탭 이름이 정확한지 확인하세요.';
+        setSyncWarn_('⚠ 시트는 연결됐지만 가계부 데이터를 찾지 못했어요.');
         state.rows = [];
       } else {
         badge.textContent = '실시간 연동됨';
         badge.className = 'badge live';
         label.textContent = '구글시트와 연동된 실시간 데이터입니다. (' + rows.length + '건)';
+        setSyncWarn_('');
         state.rows = rows;
       }
       afterLoad();
