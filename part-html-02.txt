@@ -1,45 +1,4 @@
-      <div>
-        <label>계좌(증권사)</label>
-        <input type="text" name="account" id="tradeAccountInput" list="tradeAccountList" placeholder="예: 미래에셋 종합주식 _ 정훈" required>
-        <datalist id="tradeAccountList"></datalist>
-      </div>
-      <div>
-        <label>종목명</label>
-        <input type="text" name="name" id="tradeNameInput" list="tradeNameList" placeholder="예: TIGER 미국나스닥 100" required>
-        <datalist id="tradeNameList"></datalist>
-      </div>
-      <div>
-        <label>종목코드 (선택, 과거 입력 있으면 자동완성)</label>
-        <input type="text" name="code" id="tradeCodeInput" placeholder="예: 133690">
-      </div>
-      <div>
-        <label>섹터 (선택, 과거 입력 있으면 자동완성)</label>
-        <input type="text" name="sector" id="tradeSectorInput">
-      </div>
-      <div>
-        <label>단가</label>
-        <input type="number" name="price" placeholder="10000" required>
-      </div>
-      <div>
-        <label>수량</label>
-        <input type="number" name="quantity" placeholder="10" required>
-      </div>
-      <div class="full">
-        <label>비고 (선택)</label>
-        <input type="text" name="note">
-      </div>
-      <div class="full hint" style="margin:0 0 4px;">실제 거래한 날짜·시간을 입력하세요(입력한 날짜가 아니라). 같은 날 같은 계좌+종목으로 여러 건을 나중에 몰아 입력할 때는 시간을 실제 순서에 맞게 넣어야 평단가/실현손익이 정확히 계산돼요.</div>
-      <div class="full" style="display:flex; gap:8px; justify-content:flex-end;">
-        <button type="button" class="btn-secondary" id="cancelTradeFormBtn">취소</button>
-        <button type="submit" class="btn-primary" id="submitTradeBtn">저장</button>
-      </div>
-      <div class="full status-text" id="tradeFormStatus"></div>
-    </form>
-
-    <div id="tradeNoAccountEmpty" class="empty-state" style="display:none;">매매내역이 없어요. 위에서 새 매매를 추가해보세요.</div>
-
-    <div id="tradeContent" style="display:none;">
-      <div class="kpi-grid">
+"kpi-grid">
         <div class="kpi-card"><div class="label">누적 실현손익</div><div class="value" id="tradeKpiRealized">-</div></div>
         <div class="kpi-card"><div class="label">현재 평가금액</div><div class="value" id="tradeKpiValuation">-</div></div>
         <div class="kpi-card"><div class="label">실 투자금액</div><div class="value" id="tradeKpiInvested">-</div></div>
@@ -76,15 +35,8 @@
 
       <div class="card">
         <h3>보유 종목 현황</h3>
-        <div class="table-wrap">
-          <table id="holdingsTable">
-            <thead>
-              <tr><th>종목명</th><th style="text-align:right;">보유수량</th><th style="text-align:right;">평균단가</th><th style="text-align:right;">현재가</th><th style="text-align:right;">평가금액</th><th style="text-align:right;">평가손익</th><th style="text-align:right;">수익률</th></tr>
-            </thead>
-            <tbody id="holdingsTableBody"></tbody>
-          </table>
-          <div class="empty-state" id="holdingsEmpty" style="display:none;">보유 중인 종목이 없어요.</div>
-        </div>
+        <div id="holdingsTableBody" class="row-list"></div>
+        <div class="empty-state" id="holdingsEmpty" style="display:none;">보유 중인 종목이 없어요.</div>
         <div class="hint" id="tradePriceStatus">현재가는 시트의 GOOGLEFINANCE 값을 가져옵니다. 연동돼 있지 않으면 예시 스냅샷 값이 표시됩니다.</div>
       </div>
     </div>
@@ -154,13 +106,8 @@
 
     <div class="card" style="margin-bottom:20px;">
       <h3>계좌 리스트</h3>
-      <div class="table-wrap">
-        <table id="assetListTable">
-          <thead><tr><th>계좌명</th><th>유형</th><th>소유자</th><th style="text-align:right;">현재 잔액</th></tr></thead>
-          <tbody id="assetListTableBody"></tbody>
-        </table>
-        <div class="empty-state" id="assetListEmpty" style="display:none;">등록된 계좌가 없어요. 위에서 계좌를 등록해보세요.</div>
-      </div>
+      <div id="assetListTableBody" class="row-list"></div>
+      <div class="empty-state" id="assetListEmpty" style="display:none;">등록된 계좌가 없어요. 위에서 계좌를 등록해보세요.</div>
       <div class="hint" id="assetUnclassifiedHint" style="display:none;"></div>
     </div>
 
