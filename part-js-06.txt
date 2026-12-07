@@ -31,13 +31,12 @@ Series, totalBaseline);
       emptyEl.style.display = 'block';
     } else {
       emptyEl.style.display = 'none';
+      var listMax = Math.max.apply(null, calc.accountList.map(function (a) { return a.balance; }).concat([1]));
       listBody.innerHTML = calc.accountList.map(function (a) {
-        return '<tr>' +
-          '<td>' + (a.type === '현금성' ? '입출금 통장 (합계)' : a.name) + '</td>' +
-          '<td><span class="tag">' + assetTypeLabel_(a.type) + '</span></td>' +
-          '<td>' + (a.owner || '-') + '</td>' +
-          '<td style="text-align:right;">' + won(a.balance) + '</td>' +
-          '</tr>';
+        var color = ASSET_TYPE_COLORS[a.type] || 'var(--accent)';
+        return '<div class="rl-row"><div class="hw-kv"><span class="rl-name">' + esc_(a.type === '현금성' ? '입출금 통장 (합계)' : a.name) + '</span><b>' + man_(a.balance) + '</b></div>' +
+          bar_(Math.max(0, a.balance), listMax, color, 5) +
+          '<div class="rl-meta"><i style="background:' + color + '"></i>' + esc_(assetTypeLabel_(a.type)) + (a.owner ? ' · ' + esc_(a.owner) : '') + '</div></div>';
       }).join('');
     }
 

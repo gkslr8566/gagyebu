@@ -179,6 +179,8 @@
         });
         btn.classList.add('active');
         var tab = btn.getAttribute('data-tab');
+        var titleEl = document.getElementById('pageTitle');
+        if (titleEl) titleEl.textContent = TAB_TITLE[tab] || '';
         document.getElementById('tabHome').style.display = (tab === 'home') ? '' : 'none';
         document.getElementById('tabLedger').style.display = (tab === 'ledger') ? '' : 'none';
         // 정훈 용돈은 가계부 탭 아래, 목표는 자산 탭 아래에 함께 보여준다
