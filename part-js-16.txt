@@ -1,6 +1,6 @@
     var overCnt = vals.filter(function (v) { return v > limit; }).length;
     var card2 = '<div class="card dt-card"><h3>월별 투자액</h3>' + (months.length ?
-      vbars_(months.map(monthLabel_), [{ name: '투자', color: 'var(--invest)', values: vals }], { limit: limit, overColor: 'var(--expense)' }) +
+      vbars_(months.map(monthLabel_), [{ name: '투자', color: 'var(--invest)', values: vals }], { limit: limit, overColor: 'var(--expense)', months: months }) +
       '<div class="hw-note ' + (overCnt ? 'hw-warn' : '') + '">점선은 한도 ' + man_(limit) + ' · 최근 ' + months.length + '개월 중 넘은 달 ' + overCnt + '번</div>' +
       '<div class="hw-foot">가계부에 "투자"로 기록한 금액 기준 · 규칙: 남은 돈 안에서 월 최대 ' + man_(limit) + '</div>' : emptyBox_('기록이 없어요')) + '</div>';
     box.innerHTML = '<div class="grid-2 dt-grid">' + card1 + card2 + '</div>';
@@ -23,7 +23,7 @@
     var total = keys.reduce(function (s, k) { return s + buckets[k]; }, 0);
     var show = keys.slice(-8);
     box.innerHTML = '<div class="hw-row"><span class="hw-big ' + (total > 0 ? 'stock-pos' : (total < 0 ? 'stock-neg' : '')) + '">' + signed_(total, man_) + '</span><span class="hw-note">누적 (매도 ' + accountRows.filter(function (r) { return r.action === '매도'; }).length + '건)</span></div>' +
-      dvbars_(show.map(function (k) { return parseInt(k.slice(5, 7), 10) + '월'; }), show.map(function (k) { return buckets[k]; }), { pos: 'var(--expense)', neg: 'var(--income)', h: 160 }) +
+      dvbars_(show.map(function (k) { return parseInt(k.slice(5, 7), 10) + '월'; }), show.map(function (k) { return buckets[k]; }), { pos: 'var(--expense)', neg: 'var(--income)', h: 160, months: show.map(function (k) { return k.slice(0, 4) + '.' + k.slice(5, 7); }) }) +
       '<div class="hw-foot">매도해서 확정된 손익을 월별로 묶었어요' + (keys.length > 8 ? ' (최근 8개 달)' : '') + '. 빨강은 수익, 파랑은 손실.</div>';
   }
 
@@ -72,13 +72,13 @@
       { name: '충전', color: '#34c759', cats: ['충전'] },
       { name: '톨비', color: '#007aff', cats: ['톨비'] },
       { name: '보험', color: '#af52de', cats: ['보험'] },
-      { name: '그 외', color: '#c7c7cc', cats: ['세차', '소모품', '수리', '주차', '기타'] }
+      { name: '그 외', color: '#c7c7cc', cats: ['세차', '소모품', '수리', '주차', '기타', '과태료'] }
     ];
     var series = groups.map(function (g) {
       return { name: g.name, color: g.color, values: ms.map(function (m) { var b = calc.byMonth[m] || {}; return g.cats.reduce(function (s, c) { return s + (b[c] || 0); }, 0); }) };
     });
     var avg = ms.reduce(function (s, m) { return s + (calc.totalSeries[m] || 0); }, 0) / ms.length;
-    box.innerHTML = vbars_(ms.map(monthLabel_), series) + legend_(groups.map(function (g) { return { name: g.name, color: g.color }; })) +
+    box.innerHTML = vbars_(ms.map(monthLabel_), series, { months: ms }) + legend_(groups.map(function (g) { return { name: g.name, color: g.color }; })) +
       '<div class="hw-note">최근 ' + ms.length + '개월 평균 ' + man_(avg) + '</div>';
   }
 
@@ -91,7 +91,7 @@
     var avg = vals.reduce(function (s, v) { return s + v; }, 0) / vals.length;
     function f(v) { return v.toLocaleString('ko-KR') + '원/km'; }
     box.innerHTML = (ms.length < 2 ? '<div class="hw-big">' + f(vals[0]) + '</div><div class="hw-note">' + esc_(ms[0]) + ' · 두 달 이상 쌓이면 추이가 그려져요</div>' :
-      lineSvg_(ms.map(monthLabel_), vals, 'var(--saving)', f) + '<div class="hw-note">평균 ' + f(Math.round(avg * 10) / 10) + ' · 충전비 ÷ 주행거리 (톨비 제외)</div>');
+      lineSvg_(ms.map(monthLabel_), vals, 'var(--saving)', f, ms) + '<div class="hw-note">평균 ' + f(Math.round(avg * 10) / 10) + ' · 충전비 ÷ 주행거리 (톨비 제외)</div>');
   }
 
   function renderVehicleEffChart_(calc) {
@@ -103,7 +103,7 @@
     var avg = vals.reduce(function (s, v) { return s + v; }, 0) / vals.length;
     function f(v) { return v.toLocaleString('ko-KR') + 'km/kWh'; }
     box.innerHTML = (ms.length < 2 ? '<div class="hw-big">' + f(vals[0]) + '</div><div class="hw-note">' + esc_(ms[0]) + ' · 두 달 이상 쌓이면 추이가 그려져요</div>' :
-      lineSvg_(ms.map(monthLabel_), vals, 'var(--accent)', f) + '<div class="hw-note">평균 ' + f(Math.round(avg * 100) / 100) + ' · 주행거리 ÷ 충전기 충전량 (kWh를 모르는 소액 충전은 빠져 있어 실제보다 조금 높게 나올 수 있어요)</div>');
+      lineSvg_(ms.map(monthLabel_), vals, 'var(--accent)', f, ms) + '<div class="hw-note">평균 ' + f(Math.round(avg * 100) / 100) + ' · 주행거리 ÷ 충전기 충전량 (kWh를 모르는 소액 충전은 빠져 있어 실제보다 조금 높게 나올 수 있어요)</div>');
   }
 
   // ---------- 홈: 위젯 ----------
