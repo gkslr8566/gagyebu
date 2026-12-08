@@ -115,6 +115,7 @@
     { id: 'goal', title: '1억 목표', size: 'half', on: true },
     { id: 'networth', title: '순자산', size: 'half', on: true },
     { id: 'spend', title: '지출 관리', size: 'full', on: true },
+    { id: 'monthly', title: '월별 지출', size: 'full', on: true },
     { id: 'rate', title: '저축률 · 투자율', size: 'full', on: true },
     { id: 'flowbar', title: '수입 배분', size: 'full', on: true },
     { id: 'catdelta', title: '평소보다 많이 쓴 곳', size: 'half', on: true },

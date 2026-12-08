@@ -4,7 +4,8 @@
     var slot = (W - L - R) / n, bw = Math.min(34, slot * 0.62);
     function y(v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); }
     var zero = y(0);
-    var out = '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + zero.toFixed(1) + '" y2="' + zero.toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>';
+    var ym = yearMarks_(opts.months, function (i) { return L + slot * i + slot / 2; }, T - 8, H - 7, W);
+    var out = ym.back + '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + zero.toFixed(1) + '" y2="' + zero.toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>';
     labels.forEach(function (lb, i) {
       var v = Number(values[i]) || 0, cx = L + slot * i + slot / 2;
       var top = v >= 0 ? y(v) : zero, h = Math.max(v ? 1.5 : 0, Math.abs(y(v) - zero));
@@ -12,25 +13,13 @@
       if (v) out += '<text x="' + cx.toFixed(1) + '" y="' + (v >= 0 ? top - 5 : top + h + 11).toFixed(1) + '" font-size="9.5" font-weight="700" text-anchor="middle" fill="' + (v >= 0 ? pos : neg) + '">' + esc_((v > 0 ? '+' : '') + fmt(v)) + '</text>';
       out += '<text x="' + cx.toFixed(1) + '" y="' + (H - 7) + '" font-size="10" text-anchor="middle" fill="var(--muted)">' + esc_(lb) + '</text>';
     });
-    return '<svg class="hw-svg dt-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img">' + out + '</svg>';
+    return '<svg class="hw-svg dt-svg" viewBox="0 0 ' + W + ' ' + (H + ym.extra) + '" role="img">' + out + ym.front + '</svg>';
   }
 
   // =====================================================================
   // 가계부 탭: 분류별 지출 (고정비 / 필수 변동비 / 비고정비 → 중분류 → 내역)
   // =====================================================================
   state.spendUI = { month: null, bucket: 'all', open: {} };
-  var BUCKET_META = {
-    fixed: { name: '고정비', color: '#5856d6' },
-    need: { name: '필수 변동비', color: '#007aff' },
-    flex: { name: '비고정비', color: '#aeaeb2' }
-  };
-  function spendCatLabel_(r) {
-    var s = r.sub || '';
-    if (!r.type || !r.main) return '미분류';
-    if (r.main === '보험' && s.indexOf('자동차') >= 0) return '자동차 보험';
-    if (r.main === '차량관리비' && s.indexOf('자동차세') >= 0) return '자동차세';
-    return r.main;
-  }
   function renderSpendDetail_() {
     var box = document.getElementById('spendDetail');
     if (!box) return;
@@ -42,14 +31,18 @@
     var win = months.slice(Math.max(0, idx - 3), idx + 1);
     var prev = idx > 0 ? months[idx - 1] : null;
 
-    var cats = {}, tot = { fixed: 0, need: 0, flex: 0 };
+    var cats = {}, tot = { fixed: 0, allow: 0, need: 0, flex: 0 }, uncN = 0, unknown = {};
     (state.rows || []).map(parseRow).forEach(function (r) {
       if (win.indexOf(r.yearMonth) < 0) return;
-      if (r.type && r.type !== '지출') return;
-      var b = homeBucketOf_(r), label = spendCatLabel_(r), key = b + '|' + label;
+      if (!isSpendRow_(r)) return;
+      var k = spendClass_(r), b = k.bucket, label = k.group, key = b + '|' + label;
       var c = cats[key] || (cats[key] = { key: key, label: label, bucket: b, byMonth: {}, items: [] });
       c.byMonth[r.yearMonth] = (c.byMonth[r.yearMonth] || 0) + r.applied;
-      if (r.yearMonth === ui.month) { tot[b] += r.applied; c.items.push(r); }
+      if (r.yearMonth === ui.month) {
+        tot[b] += r.applied; c.items.push(r);
+        if (k.unc) uncN += 1;
+        if (k.unknown) unknown[k.unknown] = 1;
+      }
     });
     var list = Object.keys(cats).map(function (k) { return cats[k]; }).filter(function (c) {
       if (ui.bucket !== 'all' && c.bucket !== ui.bucket) return false;
@@ -59,13 +52,13 @@
     list = list.filter(function (c) { return (c.byMonth[ui.month] || 0) !== 0; }).sort(function (a, b) { return (b.byMonth[ui.month] || 0) - (a.byMonth[ui.month] || 0); });
     var maxCur = Math.max.apply(null, list.map(function (c) { return c.byMonth[ui.month] || 0; }).concat([1]));
 
-    var limit = HOME_CONFIG.essentialLimit || 0, ess = tot.fixed + tot.need;
+    var limit = HOME_CONFIG.essentialLimit || 0, ess = tot.fixed + tot.allow + tot.need;
     var head = '<div class="toolbar"><h3 style="margin:0;">분류별 지출</h3><div class="mini-filter-bar"><select id="sdMonth" aria-label="기준 월">' +
       months.slice().reverse().map(function (m) { return '<option value="' + m + '"' + (m === ui.month ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></div></div>';
-    var sum = '<div class="hw-kv" style="margin-top:12px;"><span>고정비 + 필수 변동비</span><b>' + man_(ess) + (limit ? ' <em class="hw-pctx">/ 기준 ' + man_(limit) + '</em>' : '') + '</b></div>' +
+    var sum = '<div class="hw-kv" style="margin-top:12px;"><span>고정비 + 용돈 + 필수 변동비</span><b>' + man_(ess) + (limit ? ' <em class="hw-pctx">/ 기준 ' + man_(limit) + '</em>' : '') + '</b></div>' +
       (limit ? bar_(ess, Math.max(limit, ess), ess > limit ? 'var(--expense)' : 'var(--accent)', 8) +
         '<div class="hw-note ' + (ess > limit ? 'hw-warn' : '') + '" style="margin-top:6px;">' + (ess > limit ? ('기준보다 ' + man_(ess - limit) + ' 더 썼어요') : ('기준 안이에요 (' + man_(limit - ess) + ' 여유)')) + '</div>' : '');
-    var seg = '<div class="segmented dt-seg" id="sdBucket">' + [['all', '전체', tot.fixed + tot.need + tot.flex], ['fixed', '고정비', tot.fixed], ['need', '필수 변동비', tot.need], ['flex', '비고정비', tot.flex]].map(function (b) {
+    var seg = '<div class="segmented dt-seg" id="sdBucket">' + [['all', '전체', tot.fixed + tot.allow + tot.need + tot.flex], ['fixed', '고정비', tot.fixed], ['allow', '용돈', tot.allow], ['need', '필수 변동비', tot.need], ['flex', '비고정비', tot.flex]].map(function (b) {
       return '<button type="button" class="seg-btn' + (ui.bucket === b[0] ? ' active' : '') + '" data-bucket="' + b[0] + '">' + b[1] + '<small>' + short_(b[2]) + '</small></button>';
     }).join('') + '</div>';
 
@@ -80,10 +73,10 @@
         '<summary><span class="al-m">' + esc_(c.label) + (ui.bucket === 'all' ? ' <em class="hw-chip">' + meta.name + '</em>' : '') + '</span>' + deltaHtml +
         '<span class="al-total">' + man_(cur) + '</span>' +
         '<span class="al-bar"><span style="width:' + (Math.max(0, cur) / maxCur * 100) + '%;background:' + meta.color + '"></span></span></summary>' +
-        '<div class="dt-months">' + win.map(function (m) { return '<span' + (m === ui.month ? ' class="sel"' : '') + '>' + monthLabel_(m) + ' <b>' + short_(c.byMonth[m] || 0) + '</b></span>'; }).join('') + '</div>' +
+        '<div class="dt-months">' + win.map(function (m, wi) { return yearChip_(win, wi) + '<span' + (m === ui.month ? ' class="sel"' : '') + '>' + monthLabel_(m) + ' <b>' + short_(c.byMonth[m] || 0) + '</b></span>'; }).join('') + '</div>' +
         (items.length ? '<ul class="al-items">' + items.map(function (r) {
           var dd = String(r.date || '').slice(5, 10).replace('-', '.');
-          var small = [r.sub, r.payment].filter(Boolean).join(' · ');
+          var small = (r.type && r.main ? [r.main + (r.sub ? ' > ' + r.sub : ''), r.payment] : ['분류 전', r.payment]).filter(Boolean).join(' · ');
           return '<li><span class="al-d">' + esc_(dd) + '</span><span class="al-memo">' + esc_(r.memo || '(내역 미입력)') + (small ? '<small>' + esc_(small) + '</small>' : '') + '</span><span class="al-amt">' + won(r.applied) + '</span></li>';
         }).join('') + '</ul>' : '<div class="hw-note" style="padding:0 14px 10px;">이 달에는 내역이 없어요</div>') +
         '</details>';
@@ -91,7 +84,8 @@
 
     var goneHtml = gone.length ? '<div class="hw-note" style="margin-bottom:8px;">전월에는 있었는데 이 달엔 아직 없는 항목: ' + gone.map(function (c) { return esc_(c.label) + ' ' + short_(c.byMonth[prev]); }).join(' · ') + '</div>' : '';
     box.innerHTML = head + sum + seg + '<div class="al-list">' + (rowsHtml || emptyBox_('이 달 지출 기록이 없어요')) + '</div>' + goneHtml +
-      '<div class="hint">항목을 누르면 최근 4개월 금액과 그 달 내역이 펼쳐져요. 분류가 비어 있는 건은 "미분류"(비고정비)로 잡혀요.</div>';
+      spendNotes_(uncN, unknown) +
+      '<div class="hint">항목을 누르면 최근 4개월 금액과 그 달 내역이 펼쳐져요. 분류가 비어 있는 건은 비고정비 "기타·미분류"로 잡혀요.</div>';
 
     document.getElementById('sdMonth').addEventListener('change', function (e) { ui.month = e.target.value; ui.open = {}; renderSpendDetail_(); });
     Array.prototype.forEach.call(box.querySelectorAll('#sdBucket .seg-btn'), function (btn) {
@@ -100,17 +94,15 @@
     Array.prototype.forEach.call(box.querySelectorAll('details.dt-cat'), function (el) {
       el.addEventListener('toggle', function () { ui.open[el.getAttribute('data-key')] = el.open; });
     });
-    try { renderFoodSpend_(); } catch (eFood) { console.error('식비 차트 오류', eFood); }
   }
 
-  // ---------- 가계부 탭: 식비(외식·장보기·생필품) 월별 누적 막대 + 끌어서 바꾸는 기준선 ----------
+  // ---------- 홈 "월별 지출": 식비·고정비·용돈·비고정비 월별 누적 막대 + 끌어서 바꾸는 기준선 ----------
+  // 칸은 분류표(SPEND_GROUPS)의 세부 묶음 그대로. 식비만 생활비 대분류를 외식/장보기/생필품으로 나눔.
   var FOOD_ITEMS = [
-    { key: 'eat', name: '외식', color: '#257de0', ink: '#ffffff' },
-    { key: 'grocery', name: '장보기', color: '#f47230', ink: '#1f2430' },
-    { key: 'supplies', name: '생필품', color: '#00b894', ink: '#1f2430' }
+    { key: 'eat', name: '외식', color: '#257de0' },
+    { key: 'grocery', name: '장보기', color: '#f47230' },
+    { key: 'supplies', name: '생필품', color: '#00b894' }
   ];
-  var FOOD_LIMIT_DEFAULT = 300000;
-  var foodSaveTimer_ = null;
   function foodItemOf_(r) {
     if (r.main !== '생활비') return null;
     var s = r.sub || '';
@@ -118,141 +110,224 @@
     if (s.indexOf('장보기') >= 0) return 'grocery';
     return 'supplies'; // 생필품·빨래 등 나머지 생활비
   }
-  function foodLimit_() {
-    var b = state.home && state.home.board;
-    var v = b && Number(b.foodLimit);
-    return v > 0 ? v : FOOD_LIMIT_DEFAULT;
+  var MS_TABS = [
+    { key: 'food', name: '식비', def: 300000 },
+    { key: 'fixed', name: '고정비', def: 800000 },
+    { key: 'allow', name: '용돈', def: 600000 },
+    { key: 'flex', name: '비고정비', def: 1000000 }
+  ];
+  var msSaveTimer_ = null;
+  state.home.msTab = (function () {
+    try { var v = localStorage.getItem('gagyebu_ms_tab'); return MS_TABS.some(function (t) { return t.key === v; }) ? v : 'food'; } catch (e) { return 'food'; }
+  })();
+  function msLimit_(key) {
+    var b = state.home && state.home.board, lim = b && b.limits, v = lim && Number(lim[key]);
+    if (!(v > 0) && key === 'food') v = b && Number(b.foodLimit); // 예전 식비 기준선
+    if (v > 0) return v;
+    return MS_TABS.filter(function (t) { return t.key === key; })[0].def;
   }
-  function setFoodLimit_(v) {
-    v = Math.max(50000, Math.min(2000000, Math.round(v / 10000) * 10000));
+  function setMsLimit_(key, v) {
+    v = Math.max(10000, Math.min(50000000, Math.round(v / 10000) * 10000));
     if (!state.home.board) state.home.board = normalizeBoard_(cacheGet_('cache_home_board'));
-    state.home.board.foodLimit = v;
+    var b = state.home.board;
+    b.limits = b.limits || {};
+    b.limits[key] = v;
+    if (key === 'food') b.foodLimit = v; // 예전 버전 앱도 같은 값을 읽게
     return v;
   }
-  function saveFoodLimitSoon_() {
-    clearTimeout(foodSaveTimer_);
-    foodSaveTimer_ = setTimeout(function () {
-      var st = document.getElementById('foodSaveStatus');
-      saveBoard_(st ? { set textContent(v) { var el = document.getElementById('foodSaveStatus'); if (el) el.textContent = v.indexOf('저장했어요') === 0 ? '기준선을 저장했어요.' : v; } } : null);
+  function saveMsLimitSoon_() {
+    clearTimeout(msSaveTimer_);
+    msSaveTimer_ = setTimeout(function () {
+      saveBoard_({ set textContent(v) { var el = document.getElementById('msSaveStatus'); if (el) el.textContent = v.indexOf('저장했어요') === 0 ? '기준선을 저장했어요.' : v; } });
     }, 900);
   }
-  function renderFoodSpend_() {
-    var anchor = document.getElementById('spendDetail');
-    if (!anchor) return;
-    if (!document.getElementById('foodSpendCss')) {
-      var css = document.createElement('style');
-      css.id = 'foodSpendCss';
-      css.textContent = '.fd-ctrl{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}' +
-        '.fd-step{display:flex;align-items:center;gap:10px;font-size:14px}' +
-        '.fd-step button{width:36px;height:36px;padding:0;font-size:18px}' +
-        '.fd-list{border-top:1px solid var(--border);margin-top:12px;padding-top:8px}' +
-        '.fd-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}' +
-        '.fd-good{color:var(--saving)}';
-      document.head.appendChild(css);
-    }
-    var box = document.getElementById('foodSpendBox');
-    if (!box) {
-      var card = document.createElement('div');
-      card.className = 'card';
-      card.style.marginBottom = '20px';
-      card.innerHTML = '<div id="foodSpendBox"></div>';
-      anchor.parentNode.parentNode.insertBefore(card, anchor.parentNode);
-      box = document.getElementById('foodSpendBox');
-    }
-    var all = (state.allMonths || []).slice().sort();
-    if (!all.length) { box.innerHTML = '<h3>식비 (외식·장보기·생필품)</h3>' + emptyBox_('기록이 없어요'); return; }
-    var sel = (state.spendUI && state.spendUI.month && all.indexOf(state.spendUI.month) >= 0) ? state.spendUI.month : all[all.length - 1];
-    var selIdx = all.indexOf(sel);
-    var months = all.slice(Math.max(0, selIdx - 7), selIdx + 1);
-    var avgMonths = all.slice(Math.max(0, selIdx - 3), selIdx);
-    var want = months.concat(avgMonths);
-    var by = {};
-    want.forEach(function (m) { by[m] = { eat: 0, grocery: 0, supplies: 0 }; });
+  // 글자색: 칸 색 위에서 더 잘 읽히는 쪽(흰색/진한 남색)
+  function inkOn_(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return '#ffffff';
+    var n = parseInt(m[1], 16), ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (c) { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+    var L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.067) ? '#ffffff' : '#1f2430';
+  }
+  function msData_(tab, months) {
+    var segs = tab === 'food' ? FOOD_ITEMS.map(function (it) { return { name: it.name, color: it.color }; })
+      : SPEND_GROUPS[tab].map(function (g) { return { name: g[0], color: g[1] }; });
+    var by = {}, unc = {}, unknown = {};
+    months.forEach(function (m) { by[m] = {}; unc[m] = 0; });
     (state.rows || []).map(parseRow).forEach(function (r) {
-      if (!by[r.yearMonth]) return;
-      if (r.type && r.type !== '지출') return;
-      var k = foodItemOf_(r);
-      if (k) by[r.yearMonth][k] += r.applied;
+      var o = by[r.yearMonth];
+      if (!o || !isSpendRow_(r)) return;
+      var name;
+      if (tab === 'food') {
+        var k = foodItemOf_(r);
+        if (!k) return;
+        name = FOOD_ITEMS.filter(function (it) { return it.key === k; })[0].name;
+      } else {
+        var c = spendClass_(r);
+        if (c.bucket !== tab) return;
+        name = c.group;
+        if (c.unc) unc[r.yearMonth] += 1;
+        if (c.unknown) unknown[c.unknown] = 1;
+      }
+      o[name] = (o[name] || 0) + r.applied;
     });
-    var totals = months.map(function (m) { var o = by[m]; return o.eat + o.grocery + o.supplies; });
-    var limit = foodLimit_();
-    var man1 = function (v) { return (Math.round(v / 1000) / 10).toFixed(1); };
+    return { segs: segs, by: by, unc: unc, unknown: unknown };
+  }
+  function msFmt_(v) { return Math.abs(v) >= 1000000 ? String(Math.round(v / 10000)) : (Math.round(v / 1000) / 10).toFixed(1); }
+  function msInner_(ctx) {
+    var tab = state.home.msTab || 'food';
+    var all = ctx.months || [], idx = all.indexOf(ctx.month);
+    var tabs = '<div class="segmented ms-seg" role="group" aria-label="월별 지출 종류">' + MS_TABS.map(function (t) {
+      return '<button type="button" class="seg-btn' + (t.key === tab ? ' active' : '') + '" data-ms="' + t.key + '">' + t.name + '</button>';
+    }).join('') + '</div>';
+    if (idx < 0) return tabs + '<div class="hw-empty">기록이 없어요</div>';
+    var months = all.slice(Math.max(0, idx - 7), idx + 1);
+    var avgMonths = all.slice(Math.max(0, idx - 3), idx);
+    var sel = ctx.month, d = msData_(tab, months.concat(avgMonths));
+    function rowSum(m) { return Object.keys(d.by[m]).reduce(function (s, k) { return s + d.by[m][k]; }, 0); }
+    var totals = months.map(rowSum);
 
+    // 막대에 칠할 칸: 비고정비는 이 기간에 큰 5개 + 기타(나머지와 기타·미분류)
+    var drawSegs = d.segs;
+    if (tab === 'flex') {
+      var wt = {};
+      months.forEach(function (m) { Object.keys(d.by[m]).forEach(function (k) { wt[k] = (wt[k] || 0) + d.by[m][k]; }); });
+      var big = d.segs.filter(function (s) { return s.name !== '기타·미분류' && wt[s.name] > 0; })
+        .sort(function (a, b) { return wt[b.name] - wt[a.name]; }).slice(0, 5).map(function (s) { return s.name; });
+      drawSegs = d.segs.filter(function (s) { return big.indexOf(s.name) >= 0; }).concat([{ name: '기타', color: '#aeaeb2', rest: true }]);
+    }
+    function segVal(m, s) {
+      if (!s.rest) return d.by[m][s.name] || 0;
+      return Object.keys(d.by[m]).reduce(function (acc, k) { return acc + (drawSegs.some(function (x) { return !x.rest && x.name === k; }) ? 0 : d.by[m][k]); }, 0);
+    }
+
+    var limit = msLimit_(tab);
     var W = 340, H = 236, L = 30, R = 46, T = 20, B = 22;
+    var pos = totals.filter(function (t) { return t > 0; }).sort(function (a, b) { return a - b; });
+    var med = pos.length ? pos[Math.floor((pos.length - 1) / 2)] : 0;
     var maxTot = Math.max.apply(null, totals.concat([1]));
-    var top = Math.ceil(Math.max(maxTot, limit) * 1.12 / 100000) * 100000;
+    var cap = Math.max(limit * 1.3, med * 2.2);
+    var capped = maxTot > cap * 1.15; // 유난히 큰 달만 위를 잘라 다른 달이 납작해지지 않게
+    var scaleMax = capped ? cap : Math.max(maxTot, limit);
+    var steps = [50000, 100000, 200000, 500000, 1000000, 2000000, 5000000, 10000000, 20000000];
+    var step = steps.filter(function (s) { return scaleMax * 1.12 / s <= 4; })[0] || 50000000;
+    var top = Math.ceil(scaleMax * 1.12 / step) * step;
     var n = months.length, slot = (W - L - R) / n, bw = Math.min(30, slot * 0.72);
-    function y(v) { return T + (H - T - B) * (1 - v / top); }
-    var svg = '';
-    var step = top > 800000 ? 200000 : (top > 400000 ? 200000 : 100000);
-    for (var g = 0; g <= top; g += step) {
+    function y(v) { return T + (H - T - B) * (1 - Math.min(v, top) / top); }
+    function xAt(i) { return L + slot * i + slot / 2; }
+    var ym = yearMarks_(months, xAt, T - 6, H - 7, W);
+    var svg = ym.back;
+    for (var g = 0; g <= top + 1; g += step) {
       svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
         '<text x="' + (L - 4) + '" y="' + (y(g) + 3.5).toFixed(1) + '" font-size="9.5" text-anchor="end" fill="var(--muted)">' + Math.round(g / 10000) + '만</text>';
     }
     months.forEach(function (m, i) {
-      var cx = L + slot * i + slot / 2, x0 = cx - bw / 2, acc = 0, o = by[m];
-      var live = FOOD_ITEMS.filter(function (it) { return o[it.key] > 0; });
-      live.forEach(function (it, k) {
-        var v = o[it.key], y1 = y(acc + v), y0 = y(acc), h = Math.max(1, y0 - y1 - (k < live.length - 1 ? 1.5 : 0));
-        var isTop = k === live.length - 1;
-        svg += '<path d="' + (isTop
-          ? ('M' + x0.toFixed(1) + ' ' + (y1 + h).toFixed(1) + ' V' + (y1 + 4).toFixed(1) + ' Q' + x0.toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x0 + 4).toFixed(1) + ' ' + y1.toFixed(1) + ' H' + (x0 + bw - 4).toFixed(1) + ' Q' + (x0 + bw).toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x0 + bw).toFixed(1) + ' ' + (y1 + 4).toFixed(1) + ' V' + (y1 + h).toFixed(1) + ' Z')
+      var cx = xAt(i), x0 = cx - bw / 2, acc = 0;
+      var live = drawSegs.map(function (s) { return { s: s, v: segVal(m, s) }; }).filter(function (o) { return o.v > 0 && acc < top; });
+      var clipped = totals[i] > top;
+      live.forEach(function (o, k) {
+        if (acc >= top) return;
+        var v = Math.min(o.v, top - acc), y1 = y(acc + v), y0 = y(acc);
+        var isTop = k === live.length - 1 || acc + o.v >= top;
+        var h = Math.max(1, y0 - y1 - (isTop ? 0 : 1.5));
+        svg += '<path d="' + (isTop && !clipped
+          ? ('M' + x0.toFixed(1) + ' ' + (y1 + h).toFixed(1) + ' V' + (y1 + Math.min(4, h)).toFixed(1) + ' Q' + x0.toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x0 + 4).toFixed(1) + ' ' + y1.toFixed(1) + ' H' + (x0 + bw - 4).toFixed(1) + ' Q' + (x0 + bw).toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x0 + bw).toFixed(1) + ' ' + (y1 + Math.min(4, h)).toFixed(1) + ' V' + (y1 + h).toFixed(1) + ' Z')
           : ('M' + x0.toFixed(1) + ' ' + y1.toFixed(1) + ' h' + bw.toFixed(1) + ' v' + h.toFixed(1) + ' h' + (-bw).toFixed(1) + ' Z')) +
-          '" fill="' + it.color + '"><title>' + esc_(monthLabel_(m) + ' ' + it.name + ' ' + man_(v)) + '</title></path>';
-        if (h >= 13) svg += '<text x="' + cx.toFixed(1) + '" y="' + (y1 + h / 2 + 3.5).toFixed(1) + '" font-size="9.5" font-weight="600" text-anchor="middle" fill="' + it.ink + '" pointer-events="none">' + man1(v) + '</text>';
-        acc += v;
+          '" fill="' + o.s.color + '"><title>' + esc_(monthLabel_(m) + ' ' + o.s.name + ' ' + man_(o.v)) + '</title></path>';
+        if (h >= 13 && bw >= 22) svg += '<text x="' + cx.toFixed(1) + '" y="' + (y1 + h / 2 + 3.5).toFixed(1) + '" font-size="9.5" font-weight="600" text-anchor="middle" fill="' + inkOn_(o.s.color) + '" pointer-events="none">' + msFmt_(o.v) + '</text>';
+        acc += o.v;
       });
+      if (clipped) { // 물결: 위를 잘랐다는 표시
+        var wy = T + 12, wv = 'M' + (x0 - 2).toFixed(1) + ' ' + wy;
+        for (var q = 0; q < 4; q++) wv += ' q' + (bw / 8 + 0.5).toFixed(1) + ' ' + (q % 2 ? 4 : -4) + ' ' + (bw / 4 + 1).toFixed(1) + ' 0';
+        svg += '<path d="' + wv + '" fill="none" stroke="var(--card)" stroke-width="3.5"/>';
+      }
       var over = totals[i] > limit;
-      if (totals[i] > 0) svg += '<text x="' + cx.toFixed(1) + '" y="' + (y(totals[i]) - 5).toFixed(1) + '" font-size="10.5" font-weight="700" text-anchor="middle" stroke="var(--card)" stroke-width="3" paint-order="stroke" fill="' + (over ? 'var(--expense)' : 'var(--text)') + '">' + man1(totals[i]) + '</text>';
+      if (totals[i] > 0) svg += '<text x="' + cx.toFixed(1) + '" y="' + (y(totals[i]) - 5).toFixed(1) + '" font-size="10.5" font-weight="700" text-anchor="middle" stroke="var(--card)" stroke-width="3" paint-order="stroke" fill="' + (over ? 'var(--expense)' : 'var(--text)') + '">' + msFmt_(totals[i]) + '</text>';
       svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 7) + '" font-size="10" text-anchor="middle" fill="' + (m === sel ? 'var(--text)' : 'var(--muted)') + '"' + (m === sel ? ' font-weight="700"' : '') + '>' + monthLabel_(m) + '</text>';
     });
+    svg += ym.front;
     var ly = y(limit), hx = W - R + 6;
-    svg += '<g id="foodLimitLine"><line x1="' + L + '" x2="' + (hx + 2) + '" y1="' + ly.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="var(--text)" stroke-width="1.3" stroke-dasharray="4 3"/>' +
-      '<g id="foodHandle" style="cursor:ns-resize;touch-action:none;"><rect x="' + (hx - 4) + '" y="' + (ly - 20).toFixed(1) + '" width="48" height="40" fill="transparent"/>' +
+    svg += '<g id="msLimitLine"><line x1="' + L + '" x2="' + (hx + 2) + '" y1="' + ly.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="var(--text)" stroke-width="1.3" stroke-dasharray="4 3"/>' +
+      '<g id="msHandle" style="cursor:ns-resize;touch-action:none;"><rect x="' + (hx - 4) + '" y="' + (ly - 20).toFixed(1) + '" width="48" height="40" fill="transparent"/>' +
       '<rect x="' + hx + '" y="' + (ly - 10).toFixed(1) + '" width="40" height="20" rx="10" fill="var(--text)"/>' +
-      '<text id="foodHandleTxt" x="' + (hx + 20) + '" y="' + (ly + 3.5).toFixed(1) + '" font-size="10.5" font-weight="700" text-anchor="middle" fill="var(--card)">' + Math.round(limit / 10000) + '만</text></g></g>';
+      '<text id="msHandleTxt" x="' + (hx + 20) + '" y="' + (ly + 3.5).toFixed(1) + '" font-size="10.5" font-weight="700" text-anchor="middle" fill="var(--card)">' + Math.round(limit / 10000) + '만</text></g></g>';
 
     var overN = totals.filter(function (t) { return t > limit; }).length;
-    var cur = by[sel], rowsHtml = FOOD_ITEMS.map(function (it) {
-      var v = cur[it.key], avg = avgMonths.length ? avgMonths.reduce(function (s, m) { return s + by[m][it.key]; }, 0) / avgMonths.length : null;
-      var d = avg === null ? null : v - avg;
-      return '<div class="hw-kv hw-line"><span><i class="fd-dot" style="background:' + it.color + '"></i>' + it.name + ' ' + man_(v) + '</span>' +
-        (d === null ? '' : '<b class="' + (d > 0 ? 'hw-warn' : 'fd-good') + '">' + (d > 0 ? '+' : '−') + man_(Math.abs(d)) + '</b>') + '</div>';
+    var listSegs = d.segs; // 아래 목록은 세부 묶음 전부
+    var rowsHtml = listSegs.map(function (s) {
+      var v = d.by[sel][s.name] || 0;
+      var avg = avgMonths.length ? avgMonths.reduce(function (acc, m) { return acc + (d.by[m][s.name] || 0); }, 0) / avgMonths.length : null;
+      if (!v && !avg) return '';
+      var df = avg === null ? null : v - avg;
+      var color = (tab === 'flex' && !drawSegs.some(function (x) { return !x.rest && x.name === s.name; })) ? '#aeaeb2' : s.color;
+      return '<div class="hw-kv hw-line"><span><i class="fd-dot" style="background:' + color + '"></i>' + esc_(s.name) + ' ' + man_(v) + '</span>' +
+        (df === null || Math.abs(df) < 1 ? '' : '<b class="' + (df > 0 ? 'hw-warn' : 'fd-good') + '">' + (df > 0 ? '+' : '−') + man_(Math.abs(df)) + '</b>') + '</div>';
     }).join('');
-
-    box.innerHTML = '<div class="toolbar"><h3 style="margin:0;">식비 (외식·장보기·생필품)</h3><span class="hint">단위: 만 원</span></div>' +
-      legend_(FOOD_ITEMS.map(function (it) { return { name: it.name, color: it.color }; })) +
-      '<svg id="foodSvg" class="hw-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="월별 식비 누적 막대와 기준선">' + svg + '</svg>' +
-      '<div class="fd-ctrl"><div class="fd-step"><button type="button" class="btn-secondary" id="foodMinus" aria-label="기준선 1만 원 내리기">−</button>' +
-      '<span>기준 <b id="foodLimitTxt">' + man_(limit) + '</b></span>' +
-      '<button type="button" class="btn-secondary" id="foodPlus" aria-label="기준선 1만 원 올리기">+</button></div>' +
-      '<span class="hint" id="foodOverTxt">' + (overN ? (n + '개월 중 ' + overN + '개월 기준 초과') : '모든 달 기준 안') + '</span></div>' +
-      '<div class="fd-list"><div class="hw-kv" style="color:var(--muted);font-size:12px;"><span>' + monthLabel_(sel) + ' 품목별</span><span>' + (avgMonths.length ? '최근 ' + avgMonths.length + '개월 평균 대비' : '') + '</span></div>' + rowsHtml + '</div>' +
-      '<div class="hint" style="margin-top:6px;">점선 끝 손잡이를 위아래로 끌거나 − / + 로 1만 원씩 바꿔요. 바꾼 값은 시트에 저장돼 두 사람 폰에 같이 보여요. <span id="foodSaveStatus"></span></div>';
-
-    function bump(delta) { setFoodLimit_(foodLimit_() + delta); renderFoodSpend_(); saveFoodLimitSoon_(); }
-    document.getElementById('foodMinus').addEventListener('click', function () { bump(-10000); });
-    document.getElementById('foodPlus').addEventListener('click', function () { bump(10000); });
-
-    var svgEl = document.getElementById('foodSvg'), handle = document.getElementById('foodHandle'), dragging = false;
+    var tabName = MS_TABS.filter(function (t) { return t.key === tab; })[0].name;
+    var legend = legend_(drawSegs.map(function (s) { return { name: s.name, color: s.color }; }));
+    var notes = tab === 'flex' ? spendNotes_(d.unc[sel], d.unknown) : '';
+    var stepTxt = limit >= 1000000 ? '5만' : '1만';
+    return tabs + '<div class="ms-sub"><span>' + esc_(tabName) + ' · ' + (tab === 'food' ? '외식·장보기·생필품' : SPEND_GROUPS[tab].map(function (g) { return g[0]; }).join('·')) + '</span><span>단위: 만 원</span></div>' +
+      legend +
+      '<svg id="msSvg" class="hw-svg" data-top="' + top + '" viewBox="0 0 ' + W + ' ' + (H + ym.extra) + '" role="img" aria-label="월별 ' + esc_(tabName) + ' 누적 막대와 기준선">' + svg + '</svg>' +
+      (capped ? '<div class="hw-note">유난히 큰 달은 막대 위를 잘랐어요(물결 표시). 숫자는 그달 전체 금액이에요.</div>' : '') +
+      '<div class="fd-ctrl"><div class="fd-step"><button type="button" class="btn-secondary" data-ms-step="-1" aria-label="기준선 내리기">−</button>' +
+      '<span>기준 <b id="msLimitTxt">' + man_(limit) + '</b></span>' +
+      '<button type="button" class="btn-secondary" data-ms-step="1" aria-label="기준선 올리기">+</button></div>' +
+      '<span class="hw-note">' + (overN ? (n + '개월 중 ' + overN + '개월 기준 초과') : '모든 달 기준 안') + '</span></div>' +
+      '<div class="fd-list"><div class="hw-kv" style="color:var(--muted);font-size:12px;"><span>' + monthLabel_(sel) + ' ' + esc_(tabName) + '</span><span>' + (avgMonths.length ? '최근 ' + avgMonths.length + '개월 평균 대비' : '') + '</span></div>' + (rowsHtml || '<div class="hw-note">이 달에는 기록이 없어요</div>') + '</div>' +
+      notes +
+      '<div class="ms-foot">점선 끝 손잡이를 위아래로 끌거나 − / + 로 ' + stepTxt + ' 원씩 바꿔요. 기준선은 차트마다 따로 시트에 저장돼 두 사람 폰에 같이 보여요. <span id="msSaveStatus"></span></div>';
+  }
+  function msRerender_() {
+    var box = document.getElementById('msBox');
+    if (!box || !state.home.msCtx) return;
+    box.innerHTML = msInner_(state.home.msCtx);
+    bindMs_();
+  }
+  function bindMs_() {
+    var box = document.getElementById('msBox');
+    if (!box) return;
+    var tab = state.home.msTab || 'food';
+    Array.prototype.forEach.call(box.querySelectorAll('[data-ms]'), function (btn) {
+      btn.addEventListener('click', function () {
+        state.home.msTab = btn.getAttribute('data-ms');
+        try { localStorage.setItem('gagyebu_ms_tab', state.home.msTab); } catch (e) { /* 저장 못 해도 화면은 바뀜 */ }
+        msRerender_();
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-ms-step]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var cur = msLimit_(tab), unit = cur >= 1000000 ? 50000 : 10000;
+        setMsLimit_(tab, cur + unit * Number(btn.getAttribute('data-ms-step')));
+        msRerender_(); saveMsLimitSoon_();
+      });
+    });
+    var svgEl = document.getElementById('msSvg'), handle = document.getElementById('msHandle');
+    if (!svgEl || !handle) return;
+    // 그릴 때와 같은 눈금: 손잡이의 y → 금액
+    var lineEl = svgEl.querySelector('#msLimitLine line');
+    var T = 20, B = 22, H = 236, top = Number(svgEl.getAttribute('data-top')) || 1;
+    var dragging = false;
     function valueAt(ev) {
-      var r = svgEl.getBoundingClientRect();
-      var py = (ev.clientY - r.top) * (H / r.height);
+      var r = svgEl.getBoundingClientRect(), vb = svgEl.viewBox.baseVal;
+      var py = (ev.clientY - r.top) * (vb.height / r.height);
       return (1 - (py - T) / (H - T - B)) * top;
     }
+    function yOf(v) { return T + (H - T - B) * (1 - Math.min(v, top) / top); }
     handle.addEventListener('pointerdown', function (ev) { dragging = true; handle.setPointerCapture(ev.pointerId); ev.preventDefault(); });
     handle.addEventListener('pointermove', function (ev) {
       if (!dragging) return;
-      var v = setFoodLimit_(Math.min(top, Math.max(0, valueAt(ev))));
-      var yy = y(v);
-      var grp = document.getElementById('foodLimitLine');
-      grp.querySelector('line').setAttribute('y1', yy.toFixed(1)); grp.querySelector('line').setAttribute('y2', yy.toFixed(1));
+      var v = setMsLimit_(tab, Math.min(top, Math.max(10000, valueAt(ev))));
+      var yy = yOf(v);
+      lineEl.setAttribute('y1', yy.toFixed(1)); lineEl.setAttribute('y2', yy.toFixed(1));
       var rects = handle.querySelectorAll('rect');
       rects[0].setAttribute('y', (yy - 20).toFixed(1)); rects[1].setAttribute('y', (yy - 10).toFixed(1));
-      var t = document.getElementById('foodHandleTxt'); t.setAttribute('y', (yy + 3.5).toFixed(1)); t.textContent = Math.round(v / 10000) + '만';
-      document.getElementById('foodLimitTxt').textContent = man_(v);
+      var t = document.getElementById('msHandleTxt'); t.setAttribute('y', (yy + 3.5).toFixed(1)); t.textContent = Math.round(v / 10000) + '만';
+      var lt = document.getElementById('msLimitTxt'); if (lt) lt.textContent = man_(v);
     });
-    function endDrag() { if (!dragging) return; dragging = false; renderFoodSpend_(); saveFoodLimitSoon_(); }
+    function endDrag() { if (!dragging) return; dragging = false; msRerender_(); saveMsLimitSoon_(); }
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);
   }

@@ -8,7 +8,7 @@
       if (!ms.length) return '<div class="hw-empty">매도 기록이 없어요</div>';
       var cum = 0, vals = ms.map(function (m) { cum += rb[m]; return cum; });
       var last = rb[ms[ms.length - 1]];
-      return lineSvg_(ms.map(monthLabel_), vals, '#34c759', man_) +
+      return lineSvg_(ms.map(monthLabel_), vals, '#34c759', man_, ms) +
         '<div class="hw-kv"><span>' + monthLabel_(ms[ms.length - 1]) + ' 실현손익</span><b class="' + (last >= 0 ? 'stock-pos' : 'stock-neg') + '">' + signed_(last, man_) + '</b></div>';
     },
     car: function () {
@@ -18,7 +18,7 @@
       var vals = ms.map(function (m) { var b = v.byMonth[m] || {}; return (b.충전 || 0) / v.mileageMap[m]; });
       var max = Math.max.apply(null, vals);
       return ms.map(function (m, i) {
-        return '<div class="hw-kv"><span>' + monthLabel_(m) + ' · ' + Math.round(v.mileageMap[m]).toLocaleString('ko-KR') + 'km</span><b>' + Math.round(vals[i]) + '원/km</b></div>' + bar_(vals[i], max, '#af52de', 8);
+        return yearRow_(ms, i) + '<div class="hw-kv"><span>' + monthLabel_(m) + ' · ' + Math.round(v.mileageMap[m]).toLocaleString('ko-KR') + 'km</span><b>' + Math.round(vals[i]) + '원/km</b></div>' + bar_(vals[i], max, '#af52de', 8);
       }).join('') + '<div class="hw-foot">충전비 ÷ 주행거리 (톨비 제외)</div>';
     }
   };
@@ -61,6 +61,7 @@
       return '<section class="hw-card ' + (b.size[id] === 'full' ? 'full' : 'half') + '">' + head + body + '</section>';
     }).join('');
     boardEl.innerHTML = html || '<div class="empty-state">보이는 위젯이 없어요. "보드 편집"에서 켜 주세요.</div>';
+    try { bindMs_(); } catch (eMs) { console.error('월별 지출 연결 오류', eMs); }
 
     var range = document.getElementById('homeSimRange');
     if (range) range.addEventListener('input', function () {
@@ -94,7 +95,7 @@
   }
 
   var HOME_LINK = { goal: 'assets', networth: 'assets', nwcompose: 'assets', nwtrend: 'assets', accounts: 'assets', sim: 'assets',
-    spend: 'ledger', rate: 'ledger', flowbar: 'ledger', leftover: 'ledger', catdelta: 'ledger', sankey: 'ledger', card: 'ledger', heat: 'ledger',
+    spend: 'ledger', monthly: 'ledger', rate: 'ledger', flowbar: 'ledger', leftover: 'ledger', catdelta: 'ledger', sankey: 'ledger', card: 'ledger', heat: 'ledger',
     invcards: 'trades', realized: 'trades', car: 'vehicle' };
   function goTab_(tab) {
     if (tab === 'ledger' && state.home.month) {

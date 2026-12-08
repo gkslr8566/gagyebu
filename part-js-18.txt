@@ -55,7 +55,8 @@
       var zero = hasNeg && hasPos ? T + (H - T - B) / 2 : (hasNeg ? T : H - B);
       var span = hasNeg && hasPos ? (H - T - B) / 2 : (H - T - B);
       var slot = (W - L - R) / ms.length, bw = Math.min(26, slot * 0.6), b = '';
-      b += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + zero + '" y2="' + zero + '" stroke="var(--border)" stroke-width="1"/>';
+      var ymk = yearMarks_(ms, function (i) { return L + slot * i + slot / 2; }, T - 8, H - 8, W);
+      b += ymk.back + '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + zero + '" y2="' + zero + '" stroke="var(--border)" stroke-width="1"/>';
       ms.forEach(function (m, i) {
         var v = vals[i], h = Math.abs(v) / max * span, x = L + slot * i + (slot - bw) / 2;
         var y = v >= 0 ? zero - h : zero;
@@ -70,12 +71,12 @@
       var cur = vals[vals.length - 1], avg = vals.slice(0, -1);
       var avgV = avg.length ? avg.reduce(function (s, x) { return s + x; }, 0) / avg.length : null;
       return '<div class="hw-kv"><span>' + monthLabel_(ctx.month) + ' 남은 금액</span><b class="' + (cur >= 0 ? 'stock-pos' : 'stock-neg') + '">' + man_(cur) + '</b></div>' +
-        '<svg class="hw-svg hw-svg-wide" viewBox="0 0 ' + W + ' ' + H + '" role="img">' + b + '</svg>' +
+        '<svg class="hw-svg hw-svg-wide" viewBox="0 0 ' + W + ' ' + (H + ymk.extra) + '" role="img">' + b + ymk.front + '</svg>' +
         '<div class="hw-foot">수입 − 지출 − 저축 − 투자 · 막대 위 숫자는 만 원' + (avgV !== null ? ' · 이전 ' + avg.length + '개월 평균 ' + man_(avgV) : '') + '</div>';
     },
     nwtrend: function (ctx) {
       var A = ctx.asset, ms = A.nwMonths.slice(-12);
-      return lineSvg_(ms.map(monthLabel_), ms.map(function (m) { return A.nwSeries[m]; }), '#5856d6', man_) +
+      return lineSvg_(ms.map(monthLabel_), ms.map(function (m) { return A.nwSeries[m]; }), '#5856d6', man_, ms) +
         '<div class="hw-foot">투자 평가액 기록이 있는 달부터 · 입출금 통장 제외</div>';
     },
     accounts: function (ctx) {

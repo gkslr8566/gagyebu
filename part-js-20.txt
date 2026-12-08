@@ -8,6 +8,7 @@
       if (t.id === 'homeResetBtn') {
         var keep = state.home.board || {}, nb = defaultBoard_();
         if (keep.foodLimit) nb.foodLimit = keep.foodLimit;
+        if (keep.limits) nb.limits = keep.limits;
         if (keep.savingGoal) nb.savingGoal = keep.savingGoal;
         state.home.board = nb; renderHomeTab_(); return;
       }

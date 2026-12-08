@@ -71,8 +71,8 @@
   var VEHICLE_SHEET = '⚙️설정_차량주행거리';
   // '기타'는 차량관리비 카테고리 중 위 6개(충전/톨비/세차/소모품/수리/주차)에 안 걸리는
   // 소분류(예: 자동차세처럼 예전에 다르게 입력된 항목)를 놓치지 않고 합계에 포함시키기 위한 항목.
-  var VEHICLE_CATS = ['충전', '톨비', '세차', '소모품', '수리', '주차', '기타', '보험'];
-  var VEHICLE_LABELS = { 충전: '🔋 충전비용', 톨비: '🎫 톨비', 세차: '🧽 세차', 소모품: '▶ 소모품', 수리: '🔧 수리', 주차: '🅿️ 주차', 기타: '➕ 기타(차량관리비)', 보험: '🚘 자동차 보험' };
+  var VEHICLE_CATS = ['충전', '톨비', '세차', '소모품', '수리', '주차', '기타', '보험', '과태료'];
+  var VEHICLE_LABELS = { 충전: '🔋 충전비용', 톨비: '🎫 톨비', 세차: '🧽 세차', 소모품: '▶ 소모품', 수리: '🔧 수리', 주차: '🅿️ 주차', 기타: '➕ 기타(차량관리비)', 보험: '🚘 자동차 보험', 과태료: '🚨 과태료' };
   var vehicleTotalChart = null;
   var vehicleCostPerKmChart = null;
 
@@ -95,7 +95,7 @@
     var byMonth = {}; // 연월 -> {충전,톨비,세차,소모품,수리,주차,보험}
     function ensureBucket(ym) {
       if (!byMonth[ym]) {
-        byMonth[ym] = { 충전: 0, 톨비: 0, 세차: 0, 소모품: 0, 수리: 0, 주차: 0, 기타: 0, 보험: 0 };
+        byMonth[ym] = { 충전: 0, 톨비: 0, 세차: 0, 소모품: 0, 수리: 0, 주차: 0, 기타: 0, 보험: 0, 과태료: 0 };
       }
       return byMonth[ym];
     }
@@ -113,6 +113,8 @@
         else bucket.기타 += r.applied; // 자동차세 등, 위 6개 소분류에 안 걸리는 나머지 차량관리비
       } else if (r.main === '보험' && r.sub.indexOf('자동차') >= 0) {
         ensureBucket(r.yearMonth).보험 += r.applied;
+      } else if (r.main === '과태료') {
+        ensureBucket(r.yearMonth).과태료 += r.applied; // 주차위반 등(분류표에서는 비고정비 '차량 보험·세금·과태료')
       }
     });
 
@@ -134,7 +136,7 @@
 
     var totalSeries = {}, costPerKmSeries = {}, effSeries = {};
     months.forEach(function (m) {
-      var b = byMonth[m] || { 충전: 0, 톨비: 0, 세차: 0, 소모품: 0, 수리: 0, 주차: 0, 기타: 0, 보험: 0 };
+      var b = byMonth[m] || { 충전: 0, 톨비: 0, 세차: 0, 소모품: 0, 수리: 0, 주차: 0, 기타: 0, 보험: 0, 과태료: 0 };
       totalSeries[m] = VEHICLE_CATS.reduce(function (s, c) { return s + (b[c] || 0); }, 0);
       var km = mileageMap[m];
       costPerKmSeries[m] = (km && km > 0) ? (b.충전 / km) : null;
@@ -161,7 +163,7 @@
     var ym = state.vehicle.month;
     document.getElementById('vehicleMonthHint').textContent = ym ? '(' + ym + ' 기준)' : '(데이터 없음)';
 
-    var b = (ym && calc.byMonth[ym]) || { 충전: 0, 톨비: 0, 세차: 0, 소모품: 0, 수리: 0, 주차: 0, 기타: 0, 보험: 0 };
+    var b = (ym && calc.byMonth[ym]) || { 충전: 0, 톨비: 0, 세차: 0, 소모품: 0, 수리: 0, 주차: 0, 기타: 0, 보험: 0, 과태료: 0 };
     var total = VEHICLE_CATS.reduce(function (s, c) { return s + (b[c] || 0); }, 0);
     totalEl.textContent = won(total);
 
