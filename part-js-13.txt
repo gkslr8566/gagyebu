@@ -94,21 +94,25 @@
 
   // =====================================================================
   // 지출 분류표 (2026-12 통일): 홈·가계부·차량·마감 정리가 모두 이것 하나만 쓴다.
-  // 큰 묶음 4개(고정비 / 용돈 / 필수 변동비 / 비고정비) → 세부 묶음 → 시트 대분류·소분류
+  // 큰 묶음 5개(고정비 / 필수 변동비 / 생활비 / 비고정비 / 용돈) → 세부 묶음 → 시트 대분류·소분류
+  // 생활비 = 시트 대분류 "생활비"(외식·장보기·생필품·빨래) 그대로 (2026-12-08 정훈 결정, 예전 이름 '식비')
+  // 내부 키: 생활비는 예전 식비 기준선(limits.food·foodLimit)을 그대로 쓰려고 'food'
   // =====================================================================
-  var BUCKET_ORDER = ['fixed', 'allow', 'need', 'flex'];
+  var BUCKET_ORDER = ['fixed', 'need', 'food', 'flex', 'allow'];
   var BUCKET_META = {
     fixed: { name: '고정비', color: '#5856d6' },
-    allow: { name: '용돈', color: '#ff2d55' },
-    need: { name: '필수 변동비', color: '#007aff' },
-    flex: { name: '비고정비', color: '#aeaeb2' }
+    need: { name: '필수 변동비', color: '#30b0c7' },
+    food: { name: '생활비', color: '#af52de' },
+    flex: { name: '비고정비', color: '#aeaeb2' },
+    allow: { name: '용돈', color: '#ff2d55' }
   };
   // 세부 묶음: 순서와 색은 고정(색은 묶음을 따라가고 순위로 바뀌지 않음)
   var SPEND_GROUPS = {
     // 이웃한 칸끼리 색이 헷갈리지 않게 고름(색약 시뮬레이션으로 확인, 칸 안 숫자·범례가 함께 구분해 줌)
     fixed: [['주거', '#5856d6'], ['대출이자', '#30b0c7'], ['보험', '#ff9500'], ['휴대폰', '#34c759'], ['구독료', '#ff2d55']],
     allow: [['정훈 용돈', '#007aff'], ['주향 용돈', '#ff2d55']],
-    need: [['식비', '#34c759'], ['차량 운행', '#af52de'], ['교통', '#30b0c7'], ['의료', '#ff3b30'], ['미용', '#ff9500'], ['십일조', '#5856d6'], ['수영 강습', '#ff2d55']],
+    need: [['십일조', '#34c759'], ['차량 운행', '#af52de'], ['수영 강습', '#30b0c7'], ['미용', '#ff3b30'], ['교통', '#ff9500'], ['의료', '#5856d6']],
+    food: [['외식', '#257de0'], ['장보기', '#f47230'], ['생필품', '#00b894']],
     flex: [['경조사', '#ff9500'], ['선물·생일', '#ff2d55'], ['여행·여가', '#34c759'], ['가전·가구', '#5856d6'], ['차량 보험·세금·과태료', '#30b0c7'], ['헌금', '#af52de'], ['다른 운동', '#a2845e'], ['기타·미분류', '#aeaeb2']]
   };
   // 분류표에 있는 시트 대분류(없는 대분류가 생기면 비고정비 기타로 가고 안내를 띄운다)
@@ -124,7 +128,7 @@
       case '휴대폰': return c('fixed', '휴대폰');
       case '구독료': return c('fixed', '구독료');
       case '용돈': return c('allow', s.indexOf('주향') >= 0 ? '주향 용돈' : '정훈 용돈');
-      case '생활비': return c('need', '식비');
+      case '생활비': return c('food', s.indexOf('외식') >= 0 ? '외식' : (s.indexOf('장보기') >= 0 ? '장보기' : '생필품')); // 생필품·빨래 등 나머지
       case '차량관리비': return s.indexOf('자동차세') >= 0 ? c('flex', '차량 보험·세금·과태료') : c('need', '차량 운행');
       case '교통': case '의료': case '미용': return c('need', m);
       case '교회': return s.indexOf('십일조') >= 0 ? c('need', '십일조') : c('flex', '헌금');
@@ -150,7 +154,7 @@
   function isSpendRow_(r) { return !r.type || r.type === '지출'; }
   function homeSpendByMonth_(months) {
     var out = {};
-    months.forEach(function (m) { out[m] = { fixed: 0, allow: 0, need: 0, flex: 0, items: [], unc: 0, unknown: {} }; });
+    months.forEach(function (m) { out[m] = { fixed: 0, need: 0, food: 0, flex: 0, allow: 0, items: [], unc: 0, unknown: {} }; });
     (state.rows || []).map(parseRow).forEach(function (r) {
       var o = out[r.yearMonth];
       if (!o || !isSpendRow_(r)) return;

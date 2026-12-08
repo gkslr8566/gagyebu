@@ -17,7 +17,7 @@
   }
 
   // =====================================================================
-  // 가계부 탭: 분류별 지출 (고정비 / 필수 변동비 / 비고정비 → 중분류 → 내역)
+  // 가계부 탭: 분류별 지출 (고정비 / 필수 변동비 / 생활비 / 비고정비 / 용돈 → 세부 묶음 → 내역)
   // =====================================================================
   state.spendUI = { month: null, bucket: 'all', open: {} };
   function renderSpendDetail_() {
@@ -31,7 +31,7 @@
     var win = months.slice(Math.max(0, idx - 3), idx + 1);
     var prev = idx > 0 ? months[idx - 1] : null;
 
-    var cats = {}, tot = { fixed: 0, allow: 0, need: 0, flex: 0 }, uncN = 0, unknown = {};
+    var cats = {}, tot = { fixed: 0, need: 0, food: 0, flex: 0, allow: 0 }, uncN = 0, unknown = {};
     (state.rows || []).map(parseRow).forEach(function (r) {
       if (win.indexOf(r.yearMonth) < 0) return;
       if (!isSpendRow_(r)) return;
@@ -52,13 +52,13 @@
     list = list.filter(function (c) { return (c.byMonth[ui.month] || 0) !== 0; }).sort(function (a, b) { return (b.byMonth[ui.month] || 0) - (a.byMonth[ui.month] || 0); });
     var maxCur = Math.max.apply(null, list.map(function (c) { return c.byMonth[ui.month] || 0; }).concat([1]));
 
-    var limit = HOME_CONFIG.essentialLimit || 0, ess = tot.fixed + tot.allow + tot.need;
+    var limit = HOME_CONFIG.essentialLimit || 0, ess = tot.fixed + tot.need + tot.food + tot.allow;
     var head = '<div class="toolbar"><h3 style="margin:0;">분류별 지출</h3><div class="mini-filter-bar"><select id="sdMonth" aria-label="기준 월">' +
       months.slice().reverse().map(function (m) { return '<option value="' + m + '"' + (m === ui.month ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></div></div>';
-    var sum = '<div class="hw-kv" style="margin-top:12px;"><span>고정비 + 용돈 + 필수 변동비</span><b>' + man_(ess) + (limit ? ' <em class="hw-pctx">/ 기준 ' + man_(limit) + '</em>' : '') + '</b></div>' +
+    var sum = '<div class="hw-kv" style="margin-top:12px;"><span>고정비 + 필수 변동비 + 생활비 + 용돈</span><b>' + man_(ess) + (limit ? ' <em class="hw-pctx">/ 기준 ' + man_(limit) + '</em>' : '') + '</b></div>' +
       (limit ? bar_(ess, Math.max(limit, ess), ess > limit ? 'var(--expense)' : 'var(--accent)', 8) +
         '<div class="hw-note ' + (ess > limit ? 'hw-warn' : '') + '" style="margin-top:6px;">' + (ess > limit ? ('기준보다 ' + man_(ess - limit) + ' 더 썼어요') : ('기준 안이에요 (' + man_(limit - ess) + ' 여유)')) + '</div>' : '');
-    var seg = '<div class="segmented dt-seg" id="sdBucket">' + [['all', '전체', tot.fixed + tot.allow + tot.need + tot.flex], ['fixed', '고정비', tot.fixed], ['allow', '용돈', tot.allow], ['need', '필수 변동비', tot.need], ['flex', '비고정비', tot.flex]].map(function (b) {
+    var seg = '<div class="segmented dt-seg" id="sdBucket">' + [['all', '전체', tot.fixed + tot.need + tot.food + tot.flex + tot.allow]].concat(BUCKET_ORDER.map(function (k) { return [k, BUCKET_META[k].name, tot[k]]; })).map(function (b) {
       return '<button type="button" class="seg-btn' + (ui.bucket === b[0] ? ' active' : '') + '" data-bucket="' + b[0] + '">' + b[1] + '<small>' + short_(b[2]) + '</small></button>';
     }).join('') + '</div>';
 
@@ -96,33 +96,19 @@
     });
   }
 
-  // ---------- 홈 "월별 지출": 식비·고정비·용돈·비고정비 월별 누적 막대 + 끌어서 바꾸는 기준선 ----------
-  // 칸은 분류표(SPEND_GROUPS)의 세부 묶음 그대로. 식비만 생활비 대분류를 외식/장보기/생필품으로 나눔.
-  var FOOD_ITEMS = [
-    { key: 'eat', name: '외식', color: '#257de0' },
-    { key: 'grocery', name: '장보기', color: '#f47230' },
-    { key: 'supplies', name: '생필품', color: '#00b894' }
-  ];
-  function foodItemOf_(r) {
-    if (r.main !== '생활비') return null;
-    var s = r.sub || '';
-    if (s.indexOf('외식') >= 0) return 'eat';
-    if (s.indexOf('장보기') >= 0) return 'grocery';
-    return 'supplies'; // 생필품·빨래 등 나머지 생활비
-  }
-  var MS_TABS = [
-    { key: 'food', name: '식비', def: 300000 },
-    { key: 'fixed', name: '고정비', def: 800000 },
-    { key: 'allow', name: '용돈', def: 600000 },
-    { key: 'flex', name: '비고정비', def: 1000000 }
-  ];
+  // ---------- 홈 "월별 지출": 고정비·필수 변동비·생활비·비고정비·용돈 월별 누적 막대 + 끌어서 바꾸는 기준선 ----------
+  // 버튼 순서와 칸은 분류표(BUCKET_ORDER·SPEND_GROUPS) 그대로. 생활비의 칸은 외식/장보기/생필품.
+  // 기준선 기본값: 필수 변동비는 2026년 11월 86.7만을 보고 90만(정훈이 끌어서 정함)
+  var MS_TABS = BUCKET_ORDER.map(function (k) {
+    return { key: k, name: BUCKET_META[k].name, def: { fixed: 800000, need: 900000, food: 300000, flex: 1000000, allow: 600000 }[k] };
+  });
   var msSaveTimer_ = null;
   state.home.msTab = (function () {
-    try { var v = localStorage.getItem('gagyebu_ms_tab'); return MS_TABS.some(function (t) { return t.key === v; }) ? v : 'food'; } catch (e) { return 'food'; }
+    try { var v = localStorage.getItem('gagyebu_ms_tab'); return MS_TABS.some(function (t) { return t.key === v; }) ? v : 'fixed'; } catch (e) { return 'fixed'; }
   })();
   function msLimit_(key) {
     var b = state.home && state.home.board, lim = b && b.limits, v = lim && Number(lim[key]);
-    if (!(v > 0) && key === 'food') v = b && Number(b.foodLimit); // 예전 식비 기준선
+    if (!(v > 0) && key === 'food') v = b && Number(b.foodLimit); // 예전 식비(지금 생활비) 기준선
     if (v > 0) return v;
     return MS_TABS.filter(function (t) { return t.key === key; })[0].def;
   }
@@ -150,26 +136,17 @@
     return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.067) ? '#ffffff' : '#1f2430';
   }
   function msData_(tab, months) {
-    var segs = tab === 'food' ? FOOD_ITEMS.map(function (it) { return { name: it.name, color: it.color }; })
-      : SPEND_GROUPS[tab].map(function (g) { return { name: g[0], color: g[1] }; });
+    var segs = SPEND_GROUPS[tab].map(function (g) { return { name: g[0], color: g[1] }; });
     var by = {}, unc = {}, unknown = {};
     months.forEach(function (m) { by[m] = {}; unc[m] = 0; });
     (state.rows || []).map(parseRow).forEach(function (r) {
       var o = by[r.yearMonth];
       if (!o || !isSpendRow_(r)) return;
-      var name;
-      if (tab === 'food') {
-        var k = foodItemOf_(r);
-        if (!k) return;
-        name = FOOD_ITEMS.filter(function (it) { return it.key === k; })[0].name;
-      } else {
-        var c = spendClass_(r);
-        if (c.bucket !== tab) return;
-        name = c.group;
-        if (c.unc) unc[r.yearMonth] += 1;
-        if (c.unknown) unknown[c.unknown] = 1;
-      }
-      o[name] = (o[name] || 0) + r.applied;
+      var c = spendClass_(r);
+      if (c.bucket !== tab) return;
+      if (c.unc) unc[r.yearMonth] += 1;
+      if (c.unknown) unknown[c.unknown] = 1;
+      o[c.group] = (o[c.group] || 0) + r.applied;
     });
     return { segs: segs, by: by, unc: unc, unknown: unknown };
   }
@@ -268,7 +245,7 @@
     var legend = legend_(drawSegs.map(function (s) { return { name: s.name, color: s.color }; }));
     var notes = tab === 'flex' ? spendNotes_(d.unc[sel], d.unknown) : '';
     var stepTxt = limit >= 1000000 ? '5만' : '1만';
-    return tabs + '<div class="ms-sub"><span>' + esc_(tabName) + ' · ' + (tab === 'food' ? '외식·장보기·생필품' : SPEND_GROUPS[tab].map(function (g) { return g[0]; }).join('·')) + '</span><span>단위: 만 원</span></div>' +
+    return tabs + '<div class="ms-sub"><span>' + esc_(tabName) + ' · ' + SPEND_GROUPS[tab].map(function (g) { return g[0]; }).join('·') + '</span><span>단위: 만 원</span></div>' +
       legend +
       '<svg id="msSvg" class="hw-svg" data-top="' + top + '" viewBox="0 0 ' + W + ' ' + (H + ym.extra) + '" role="img" aria-label="월별 ' + esc_(tabName) + ' 누적 막대와 기준선">' + svg + '</svg>' +
       (capped ? '<div class="hw-note">유난히 큰 달은 막대 위를 잘랐어요(물결 표시). 숫자는 그달 전체 금액이에요.</div>' : '') +

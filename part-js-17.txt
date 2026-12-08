@@ -9,24 +9,26 @@
       var data = homeSpendByMonth_(ms);
       var limit = HOME_CONFIG.essentialLimit || 0;
       var max = limit;
-      ms.forEach(function (m) { var d = data[m]; max = Math.max(max, d.fixed + d.allow + d.need + d.flex); });
+      var ESS = ['fixed', 'need', 'food', 'allow']; // 기준선과 비교하는 네 묶음(비고정비는 막대 끝에 따로)
+      function essOf(d) { return ESS.reduce(function (s, k) { return s + d[k]; }, 0); }
+      ms.forEach(function (m) { var d = data[m]; max = Math.max(max, essOf(d) + d.flex); });
       if (!max) return '<div class="hw-empty">기록이 없어요</div>';
-      var cur = data[ctx.month], ess = cur.fixed + cur.allow + cur.need;
-      var head = '<div class="hw-kv"><span>' + monthLabel_(ctx.month) + ' 고정비 + 용돈 + 필수 변동비</span><b>' + man_(ess) + (limit ? ' <em class="hw-pctx">/ 기준 ' + man_(limit) + '</em>' : '') + '</b></div>';
+      var cur = data[ctx.month], ess = essOf(cur);
+      var head = '<div class="hw-kv"><span>' + monthLabel_(ctx.month) + ' 고정비 + 필수 변동비 + 생활비 + 용돈</span><b>' + man_(ess) + (limit ? ' <em class="hw-pctx">/ 기준 ' + man_(limit) + '</em>' : '') + '</b></div>';
       if (limit) head += '<div class="hw-note ' + (ess > limit ? 'hw-warn' : '') + '">' + (ess > limit ? ('기준보다 ' + man_(ess - limit) + ' 더 썼어요') : ('기준 안이에요 (' + man_(limit - ess) + ' 여유)')) + '</div>';
       var rows = ms.map(function (m, i) {
         var d = data[m];
         function seg(v, c, name) { return v > 0 ? '<div style="width:' + (v / max * 100) + '%;background:' + c + '" title="' + name + ' ' + man_(v) + '"></div>' : ''; }
         return yearRow_(ms, i) + '<div class="sp-row' + (m === ctx.month ? ' sel' : '') + '"><span class="sp-m">' + monthLabel_(m) + '</span>' +
-          '<div class="sp-bar"><div class="hw-stack">' + seg(d.fixed, BUCKET_META.fixed.color, '고정비') + seg(d.allow, BUCKET_META.allow.color, '용돈') + seg(d.need, BUCKET_META.need.color, '필수 변동비') + seg(d.flex, '#c7c7cc', '비고정비') + '</div>' +
+          '<div class="sp-bar"><div class="hw-stack">' + ESS.map(function (k) { return seg(d[k], BUCKET_META[k].color, BUCKET_META[k].name); }).join('') + seg(d.flex, '#c7c7cc', '비고정비') + '</div>' +
           (limit ? '<i class="sp-limit" style="left:' + (limit / max * 100) + '%"></i>' : '') + '</div>' +
-          '<span class="sp-v">' + man_(d.fixed + d.allow + d.need) + ' <em>+ ' + man_(d.flex) + '</em></span></div>';
+          '<span class="sp-v">' + man_(essOf(d)) + ' <em>+ ' + man_(d.flex) + '</em></span></div>';
       }).join('');
-      var legend = '<div class="hw-legend"><span><i style="background:' + BUCKET_META.fixed.color + '"></i>고정비 <b>' + man_(cur.fixed) + '</b></span><span><i style="background:' + BUCKET_META.allow.color + '"></i>용돈 <b>' + man_(cur.allow) + '</b></span><span><i style="background:' + BUCKET_META.need.color + '"></i>필수 변동비 <b>' + man_(cur.need) + '</b></span><span><i style="background:#c7c7cc"></i>비고정비 <b>' + man_(cur.flex) + '</b></span>' + (limit ? '<span><i class="sp-limit-key"></i>기준선</span>' : '') + '</div>';
+      var legend = '<div class="hw-legend">' + ESS.map(function (k) { return '<span><i style="background:' + BUCKET_META[k].color + '"></i>' + BUCKET_META[k].name + ' <b>' + man_(cur[k]) + '</b></span>'; }).join('') + '<span><i style="background:#c7c7cc"></i>비고정비 <b>' + man_(cur.flex) + '</b></span>' + (limit ? '<span><i class="sp-limit-key"></i>기준선</span>' : '') + '</div>';
       var top = cur.items.slice().sort(function (x, y) { return y.amt - x.amt; }).slice(0, 3);
       var topHtml = top.length ? '<div class="hw-note">' + monthLabel_(ctx.month) + ' 비고정비 큰 것: ' + top.map(function (t) { return esc_(t.memo) + ' ' + man_(t.amt); }).join(' · ') + '</div>' : '';
       return head + '<div class="sp-list">' + rows + '</div>' + legend + topHtml + spendNotes_(cur.unc, cur.unknown) +
-        '<div class="hw-foot">고정비: 주거·대출이자·보험·휴대폰·구독료 / 용돈: 정훈·주향 / 필수 변동비: 식비·차량 운행·교통·의료·미용·십일조·수영 강습 / 나머지는 비고정비</div>';
+        '<div class="hw-foot">고정비: 주거·대출이자·보험·휴대폰·구독료 / 필수 변동비: 십일조·차량 운행·수영 강습·미용·교통·의료 / 생활비: 외식·장보기·생필품 / 용돈: 정훈·주향 / 나머지는 비고정비</div>';
     },
     monthly: function (ctx) {
       state.home.msCtx = { months: ctx.months, month: ctx.month };

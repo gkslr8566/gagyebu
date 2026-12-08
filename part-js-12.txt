@@ -4,8 +4,8 @@
     { id: 'car', title: 'km당 충전비', size: 'half', on: false }
   ];
   // 수입 배분·돈의 흐름: 분류표의 큰 묶음 4개 + 저축·투자·남은 돈
-  var HOME_GROUP_ORDER = ['고정비', '용돈', '필수 변동비', '비고정비'];
-  var HOME_GROUP_COLOR = { '고정비': '#5856d6', '용돈': '#ff2d55', '필수 변동비': '#007aff', '비고정비': '#aeaeb2', '저축': '#34c759', '투자': '#ff9500', '남은 돈': '#e5e5ea' };
+  var HOME_GROUP_ORDER = ['고정비', '필수 변동비', '생활비', '비고정비', '용돈'];
+  var HOME_GROUP_COLOR = { '고정비': '#5856d6', '필수 변동비': '#30b0c7', '생활비': '#af52de', '비고정비': '#aeaeb2', '용돈': '#ff2d55', '저축': '#34c759', '투자': '#ff9500', '남은 돈': '#e5e5ea' };
 
   state.home = { month: null, board: null, editing: false, simMonthly: null };
 
@@ -59,10 +59,10 @@
       size[id] = (b.size && (b.size[id] === 'full' || b.size[id] === 'half')) ? b.size[id] : d.size[id];
     });
     var out = { order: order, hidden: hidden, size: size };
-    if (Number(b.foodLimit) > 0) out.foodLimit = Number(b.foodLimit); // 식비 기준선(예전 키, limits.food와 같은 값)
-    if (b.limits && typeof b.limits === 'object') { // 홈 월별 지출 기준선: 식비·고정비·용돈·비고정비
+    if (Number(b.foodLimit) > 0) out.foodLimit = Number(b.foodLimit); // 생활비 기준선(예전 키, limits.food와 같은 값)
+    if (b.limits && typeof b.limits === 'object') { // 홈 월별 지출 기준선: 고정비·필수 변동비·생활비·비고정비·용돈
       var lim = {};
-      ['food', 'fixed', 'allow', 'flex'].forEach(function (k) { if (Number(b.limits[k]) > 0) lim[k] = Number(b.limits[k]); });
+      ['fixed', 'need', 'food', 'flex', 'allow'].forEach(function (k) { if (Number(b.limits[k]) > 0) lim[k] = Number(b.limits[k]); });
       if (Object.keys(lim).length) out.limits = lim;
     }
     if (Number(b.savingGoal) > 0 && Number(b.savingGoal) < 1) out.savingGoal = Number(b.savingGoal); // 홈 저축·투자 목표
